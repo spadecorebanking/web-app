@@ -622,3 +622,20 @@ body.dark-theme {
     box-shadow: var(--spade-shadow-pop);
   }
 }
+
+/* ============================================================== *
+ * 7. Fitting upstream layouts to Geist
+ * ============================================================== */
+
+/*
+ * Geist's figures are wider than Roboto's: "00:00" at 11px with tabular
+ * figures measures 29.67px against 27.41px. On the office services coverage
+ * axis at 320px, a full-day schedule spaces its labels about 43px apart, and
+ * the left-aligned first label then overlaps the centred second one (the
+ * limit is 29.33px; upstream's office-services contract test checks it).
+ * Tracking the axis figures in by 0.03em brings a label to 28.03px, with no
+ * visible change at this size.
+ */
+mifosx-office-services-tab .coverage-axis {
+  letter-spacing: -0.03em;
+}

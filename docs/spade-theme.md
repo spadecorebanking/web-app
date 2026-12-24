@@ -266,6 +266,10 @@ The theme itself was adjusted where the suite measures computed colours:
   `getComputedStyle()` and cannot see through alpha.
 - `--spade-brand-deep` is dark enough to serve as text on the light brand accent,
   as upstream's navy `--ds-blue-900` does on teller buttons and step icons.
+- Geist's figures are wider than Roboto's, so the office services coverage axis
+  ("00:00" … "24:00") is tracked in by `-0.03em` (`_spade.scss`, section 7). Its
+  labels then fit the 320px layout without overlapping. If another upstream layout
+  test fails on a width check, look first at what Geist's metrics do to it.
 
 To run the mocked suite locally: `npm run build`, then
 `E2E_SUITE=mocked npx playwright test --project=mocked`.
