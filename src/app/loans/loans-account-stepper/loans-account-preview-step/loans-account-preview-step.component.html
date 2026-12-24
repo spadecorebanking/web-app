@@ -157,7 +157,7 @@
       @if (loansAccount.delinquencyGraceDays || loansAccount.delinquencyGraceDays === 0) {
         <div class="flex-fill">
           <span class="flex-30">{{ 'labels.inputs.Delinquency Grace Days' | translate }}:</span>
-          <span class="flex-70"> {{ loansAccount.delinquencyGraceDays | formatNumber }}</span>
+          <span class="flex-70"> {{ loansAccount.delinquencyGraceDays | formatNumber: '' : 0 }}</span>
         </div>
       }
       @if (loansAccount.delinquencyStartType) {
@@ -298,6 +298,13 @@
       <div class="flex-fill">
         <span class="flex-30">{{ 'labels.inputs.Second repayment day of month' | translate }}:</span>
         <span class="flex-60">{{ loansAccount.secondRepaymentDayOfMonth | semiMonthlyDay }}</span>
+      </div>
+    }
+
+    @if (loansAccount.syncRepaymentsWithMeeting) {
+      <div class="flex-fill">
+        <span class="flex-30">{{ 'labels.inputs.Sync repayments with meeting' | translate }}:</span>
+        <span class="flex-70">{{ loansAccount.syncRepaymentsWithMeeting | yesNo }}</span>
       </div>
     }
 

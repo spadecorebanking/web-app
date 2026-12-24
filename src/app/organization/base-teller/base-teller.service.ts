@@ -8,10 +8,13 @@
 
 /** Angular Imports */
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 
 /** rxjs Imports */
 import { Observable } from 'rxjs';
+import { HANDLE_HTTP_ERROR_LOCALLY } from 'app/core/http/error-handler.interceptor';
+import { BYPASS_HTTP_CACHE } from 'app/core/http/cache.interceptor';
+import { GLAccount } from 'app/shared/models/general.model';
 
 import {
   CashHolding,
@@ -30,19 +33,6 @@ import {
 } from './cash-management/cash-management.models';
 
 export type FineractId = string | number;
-
-export type CatalogCategory = 'GENERAL' | 'ACCOUNTING' | 'USERS';
-
-export type CatalogUpdateStatus = 'CURRENT' | 'UPDATE_REQUIRED' | 'UPDATING' | 'FAILED';
-
-export interface CatalogUpdateResponse {
-  category: CatalogCategory;
-  lastUpdatedAt: string | null;
-  lastAttemptAt: string | null;
-  needsUpdate: boolean;
-  status: CatalogUpdateStatus;
-  failureCode: string | null;
-}
 
 export interface DepositSearchResult {
   id?: FineractId;
@@ -66,9 +56,16 @@ export interface DepositClient {
   fullname?: string;
   name?: string;
   externalId?: string;
+  mobileNo?: string;
+  officeName?: string;
+  active?: boolean;
+  status?: { id?: number; value?: string; code?: string };
 }
 
 export interface DepositSavingsAccount {
+  depositEligible?: boolean;
+  depositRestrictions?: string[];
+  positionBalance?: string | number | null;
   id?: FineractId;
   accountId?: FineractId;
   savingsId?: FineractId;
@@ -79,10 +76,16 @@ export interface DepositSavingsAccount {
   clientId?: FineractId;
   clientName?: string;
   clientDisplayName?: string;
-  currency?: { code?: string };
+  currency?: { code?: string; decimalPlaces?: number };
+  depositType?: { id?: number; code?: string; value?: string };
+  timeline?: { activatedOnDate?: number[] };
+  nominalAnnualInterestRate?: number;
+  minRequiredBalance?: number;
+  transactions?: DepositAccountTransaction[];
   currencyCode?: string;
   status?:
     | {
+        id?: number;
         active?: boolean;
         value?: string;
         code?: string;
@@ -93,6 +96,27 @@ export interface DepositSavingsAccount {
     availableBalance?: number | null;
   };
   accountBalance?: number | null;
+}
+
+/** Optional records returned by the existing savings account associations response. */
+export interface DepositAccountTransaction {
+  id: FineractId;
+  date?: number[];
+  amount?: number;
+  currency?: { code?: string; decimalPlaces?: number };
+  entryType?: string;
+  reversed?: boolean;
+  isReversal?: boolean;
+  transactionType?: {
+    value?: string;
+    deposit?: boolean;
+    withdrawal?: boolean;
+    interestPosting?: boolean;
+    dividendPayout?: boolean;
+    feeDeduction?: boolean;
+    overdraftInterest?: boolean;
+    withholdTax?: boolean;
+  };
 }
 
 export interface DepositClientAccounts {
@@ -130,6 +154,8 @@ export interface SavingsDepositCommandPayload {
 }
 
 export interface SavingsDepositCommandResult {
+  /** A maker-checker command ID alone does not identify a posted transaction. */
+  commandId?: FineractId;
   resourceId?: FineractId;
   entityId?: FineractId;
   transactionId?: FineractId;
@@ -139,6 +165,18 @@ export interface SavingsDepositCommandResult {
 
 export interface SavingsDepositReceipt extends SavingsDepositCommandResult {
   id?: FineractId;
+  /** SavingsAccountTransactionData fields from the existing transaction GET. */
+  accountId?: FineractId;
+  date?: number[];
+  transactionTime?: string;
+  currency?: { code?: string; decimalPlaces?: number };
+  entryType?: string;
+  reversed?: boolean;
+  isReversal?: boolean;
+  transfer?: unknown;
+  lienTransaction?: boolean;
+  submittedByUsername?: string;
+  note?: string;
   accountNo?: string;
   accountNumber?: string;
   amount?: number | null;
@@ -152,6 +190,7 @@ export interface SavingsDepositReceipt extends SavingsDepositCommandResult {
     };
   };
   transactionType?: {
+    deposit?: boolean;
     value?: string;
   };
 }
@@ -167,7 +206,8 @@ export interface ReturnedCheckSearchFilters {
 
 export interface ReturnedCheckSearchResult {
   id: FineractId;
-  depositCheckDetailId: FineractId;
+  /** Empty for returned loan-payment checks. */
+  depositCheckDetailId?: FineractId | null;
   checkNumber: string;
   clientId: FineractId;
   customerName: string;
@@ -175,12 +215,15 @@ export interface ReturnedCheckSearchResult {
   savingsAccountNo?: string;
   amount: number | string;
   currencyCode: string;
-  returnedOnDate: string;
+  /** Fineract serializes LocalDate as [yyyy, M, d]. */
+  returnedOnDate: string | number[];
   status: 'RETURNED' | 'SETTLED';
   tellerId: FineractId;
   cashierId?: FineractId;
   officeId: FineractId;
   officeName: string;
+  /** Source workflow of the return; absent on servers that predate WEB-1494. */
+  originType?: 'SAVINGS' | 'LOAN';
 }
 
 export interface ReturnedCheckSearchPage {
@@ -189,7 +232,7 @@ export interface ReturnedCheckSearchPage {
 }
 
 export interface ReturnedCheckDetail extends ReturnedCheckSearchResult {
-  depositId: FineractId;
+  depositId?: FineractId | null;
   originalReceiptNumber: string;
   checkType: string;
   bank: string;
@@ -270,6 +313,47 @@ export interface ServicePaymentServiceConfiguration {
   commissionValue: ServicePaymentAmount;
   commissionVatRate: ServicePaymentAmount;
   denominations: ServicePaymentDenominationConfiguration[];
+}
+
+/** Organization currency as returned by Fineract `/currencies`. */
+export interface ServicePaymentCurrencyOption {
+  code: string;
+  name?: string;
+  decimalPlaces?: number;
+  displaySymbol?: string;
+}
+
+/** WEB-1495 administrative registration payload; rates are percent units (2.5 means 2.5%). */
+export interface ServicePaymentServiceRegistrationRequest {
+  code: string;
+  name: string;
+  active: boolean;
+  currencyCode: string;
+  commissionType: ServicePaymentCommissionType;
+  commissionValue: string | null;
+  commissionVatRate: string | null;
+  cashGlAccountId: FineractId;
+  settlementGlAccountId: FineractId;
+  commissionGlAccountId: FineractId | null;
+  vatGlAccountId: FineractId | null;
+}
+
+/** Persisted service configuration returned by the backend after registration. */
+export interface ServicePaymentServiceRegistration {
+  id: FineractId;
+  code: string;
+  name: string;
+  active: boolean;
+  currencyCode: string;
+  commissionType: ServicePaymentCommissionType;
+  commissionValue: ServicePaymentAmount;
+  commissionVatRate: ServicePaymentAmount;
+  cashGlAccountId: FineractId;
+  settlementGlAccountId: FineractId;
+  commissionGlAccountId?: FineractId | null;
+  vatGlAccountId?: FineractId | null;
+  createdBy?: FineractId | null;
+  createdOnUtc?: string | null;
 }
 
 export interface ServicePaymentClient {
@@ -567,7 +651,7 @@ export interface CashAllocationDenomination {
 
 export interface CashAllocationCurrency {
   code: string;
-  name: string;
+  name: string | null;
   displaySymbol: string;
   decimalPlaces: number;
   denominations: CashAllocationDenomination[];
@@ -581,13 +665,14 @@ export interface CashAllocationCashier {
   cashierName: string;
   headCashierSource: boolean;
   currentBalance: CashAllocationAmount;
+  previousUnclosedBusinessDate?: string | null;
 }
 
 export interface CashAllocationContext {
   businessDate: string;
   officeId: FineractId;
   officeName: string;
-  currencyCode?: string;
+  currencyCode?: string | null;
   vaultBalance: CashAllocationAmount;
   currencies: CashAllocationCurrency[];
   cashiers: CashAllocationCashier[];
@@ -655,6 +740,38 @@ export interface CashAllocationReceipt {
   denominations: CashAllocationDenomination[];
 }
 
+/** Types the WEB-1511 catalog API registers; legacy BILL and NOTE rows are still listed and counted. */
+export type DenominationCatalogType = 'BANKNOTE' | 'COIN';
+
+/** One row of the tenant denomination catalog shared by every Base Teller cash workflow. */
+export interface DenominationCatalogEntry {
+  id: FineractId;
+  identifier: string;
+  currencyCode: string;
+  value: CashAllocationAmount;
+  denominationType: string;
+  active: boolean;
+  createdBy?: FineractId | null;
+  createdOnUtc?: string | null;
+  activatedBy?: FineractId | null;
+  activatedOnUtc?: string | null;
+}
+
+/** WEB-1511 registration payload; `value` is a plain decimal string so no digit is lost to floating point. */
+export interface DenominationRegistrationRequest {
+  identifier: string;
+  currencyCode: string;
+  value: string;
+  denominationType: DenominationCatalogType;
+  active: boolean;
+}
+
+/** Optional behaviour of read-only calls made by panels that render their own error state. */
+export interface BaseTellerReadOptions {
+  /** Suppress the global error notification; the caller shows a localized unavailable state instead. */
+  localErrors?: boolean;
+}
+
 /**
  * Base Teller service.
  */
@@ -664,6 +781,19 @@ export interface CashAllocationReceipt {
 export class BaseTellerService {
   private http = inject(HttpClient);
 
+  private readContext(options?: BaseTellerReadOptions): { context?: HttpContext } {
+    return options?.localErrors ? { context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true) } : {};
+  }
+
+  /**
+   * Balances, catalog and receipts read for cash allocation are always fetched from the server, even when the
+   * optional HTTP GET cache is enabled: a cached copy would show a vault balance or catalog from before the last
+   * opening or configuration change, and would answer a reprint without the backend's permission check.
+   */
+  private liveRead(): HttpContext {
+    return new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true).set(BYPASS_HTTP_CACHE, true);
+  }
+
   private readonly savingsAccountOpeningsPath = '/v2/base-teller/savings-account-openings';
   private readonly returnedChecksPath = '/v2/base-teller/returned-checks';
   private readonly servicePaymentsPath = '/v2/base-teller/service-payments';
@@ -671,25 +801,10 @@ export class BaseTellerService {
   private readonly cashierClosingsPath = '/v2/base-teller/closings';
   private readonly cashOperationsPath = '/v2/base-teller/cash-operations';
   private readonly cashAllocationsPath = '/v2/base-teller/cash-allocations';
-  private readonly catalogUpdatesPath = '/v2/base-teller/catalog-updates';
+  private readonly denominationsPath = '/v2/base-teller/denominations';
 
-  /** Retrieves the backend-authoritative status for every supported catalog category. */
-  getCatalogUpdates(): Observable<CatalogUpdateResponse[]> {
-    return this.http.get<CatalogUpdateResponse[]>(this.catalogUpdatesPath);
-  }
-
-  /** Retrieves the backend-authoritative status for one catalog category. */
-  getCatalogUpdate(category: CatalogCategory): Observable<CatalogUpdateResponse> {
-    return this.http.get<CatalogUpdateResponse>(`${this.catalogUpdatesPath}/${category}`);
-  }
-
-  /** Requests a synchronous backend refresh and returns its persisted result. */
-  synchronizeCatalog(category: CatalogCategory): Observable<CatalogUpdateResponse> {
-    return this.http.post<CatalogUpdateResponse>(`${this.catalogUpdatesPath}/${category}/sync`, null);
-  }
-
-  getCreditPaymentContext(): Observable<CreditPaymentContext> {
-    return this.http.get<CreditPaymentContext>(`${this.creditPaymentsPath}/context`);
+  getCreditPaymentContext(options?: BaseTellerReadOptions): Observable<CreditPaymentContext> {
+    return this.http.get<CreditPaymentContext>(`${this.creditPaymentsPath}/context`, this.readContext(options));
   }
 
   searchCreditPaymentCustomers(searchTerm: string, limit: number = 20): Observable<CreditPaymentCustomer[]> {
@@ -734,21 +849,29 @@ export class BaseTellerService {
   getCashierClosingContext(
     cashierId: FineractId,
     currencyCode: string,
-    businessDate?: string
+    businessDate?: string,
+    options?: BaseTellerReadOptions
   ): Observable<CashierClosingContext> {
     let params = new HttpParams().set('cashierId', String(cashierId)).set('currencyCode', currencyCode);
     if (businessDate) {
       params = params.set('businessDate', businessDate);
     }
-    return this.http.get<CashierClosingContext>(`${this.cashierClosingsPath}/context`, { params });
+    return this.http.get<CashierClosingContext>(`${this.cashierClosingsPath}/context`, {
+      params,
+      context: (this.readContext(options).context ?? new HttpContext()).set(BYPASS_HTTP_CACHE, true)
+    });
   }
 
   closeCashier(payload: CashierClosingRequest): Observable<CashierClosingReceipt> {
-    return this.http.post<CashierClosingReceipt>(this.cashierClosingsPath, payload);
+    return this.http.post<CashierClosingReceipt>(this.cashierClosingsPath, payload, {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
   }
 
-  getCashierClosing(id: FineractId): Observable<CashierClosingReceipt> {
-    return this.http.get<CashierClosingReceipt>(`${this.cashierClosingsPath}/${id}`);
+  getCashierClosing(id: FineractId, options?: BaseTellerReadOptions): Observable<CashierClosingReceipt> {
+    return this.http.get<CashierClosingReceipt>(`${this.cashierClosingsPath}/${id}`, {
+      context: (this.readContext(options).context ?? new HttpContext()).set(BYPASS_HTTP_CACHE, true)
+    });
   }
 
   getGlobalCashCount(businessDate?: string, currencyCode?: string): Observable<GlobalCashCount> {
@@ -781,7 +904,7 @@ export class BaseTellerService {
     return this.http.get<CashOperationPage>(this.cashOperationsPath, { params });
   }
 
-  getCashHoldings(filters: CashHoldingFilters): Observable<CashHolding[]> {
+  getCashHoldings(filters: CashHoldingFilters, options?: BaseTellerReadOptions): Observable<CashHolding[]> {
     let params = new HttpParams();
     Object.entries(filters).forEach(
       ([
@@ -793,15 +916,26 @@ export class BaseTellerService {
         }
       }
     );
-    return this.http.get<CashHolding[]>(`${this.cashOperationsPath}/holdings`, { params });
+    return this.http.get<CashHolding[]>(`${this.cashOperationsPath}/holdings`, {
+      params,
+      ...this.readContext(options)
+    });
   }
 
-  getCashManagementTellers(): Observable<TellerOption[] | { pageItems?: TellerOption[] }> {
-    return this.http.get<TellerOption[] | { pageItems?: TellerOption[] }>('/tellers');
+  getCashManagementTellers(
+    options?: BaseTellerReadOptions
+  ): Observable<TellerOption[] | { pageItems?: TellerOption[] }> {
+    return this.http.get<TellerOption[] | { pageItems?: TellerOption[] }>('/tellers', this.readContext(options));
   }
 
-  getCashManagementCashiers(tellerId: FineractId): Observable<{ cashiers?: CashierOption[] } | CashierOption[]> {
-    return this.http.get<{ cashiers?: CashierOption[] } | CashierOption[]>(`/tellers/${tellerId}/cashiers`);
+  getCashManagementCashiers(
+    tellerId: FineractId,
+    options?: BaseTellerReadOptions
+  ): Observable<{ cashiers?: CashierOption[] } | CashierOption[]> {
+    return this.http.get<{ cashiers?: CashierOption[] } | CashierOption[]>(
+      `/tellers/${tellerId}/cashiers`,
+      this.readContext(options)
+    );
   }
 
   getCashManagementCurrencies(): Observable<{ selectedCurrencyOptions?: CurrencyOption[] }> {
@@ -956,8 +1090,39 @@ export class BaseTellerService {
   }
 
   /** Lists the backend-configured active service-payment catalog. */
-  getServicePaymentServices(): Observable<ServicePaymentServiceConfiguration[]> {
-    return this.http.get<ServicePaymentServiceConfiguration[]>(`${this.servicePaymentsPath}/services`);
+  getServicePaymentServices(options?: BaseTellerReadOptions): Observable<ServicePaymentServiceConfiguration[]> {
+    return this.http.get<ServicePaymentServiceConfiguration[]>(
+      `${this.servicePaymentsPath}/services`,
+      this.readContext(options)
+    );
+  }
+
+  /**
+   * Registers a service in the tenant catalog (WEB-1495). Never retried automatically: an uncertain
+   * outcome must be resolved by refreshing the catalog. Errors are rendered inline by the dialog.
+   */
+  registerServicePaymentService(
+    payload: ServicePaymentServiceRegistrationRequest
+  ): Observable<ServicePaymentServiceRegistration> {
+    return this.http.post<ServicePaymentServiceRegistration>(`${this.servicePaymentsPath}/services`, payload, {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
+  }
+
+  /** Lists enabled detail GL accounts that accept the manual journals posted by service payments. */
+  getServicePaymentGlAccounts(): Observable<GLAccount[]> {
+    const params = new HttpParams().set('usage', '1').set('manualEntriesAllowed', 'true').set('disabled', 'false');
+    return this.http.get<GLAccount[]>('/glaccounts', {
+      params,
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
+  }
+
+  /** Lists organization currencies for service registration. */
+  getServicePaymentCurrencies(): Observable<{ selectedCurrencyOptions?: ServicePaymentCurrencyOption[] }> {
+    return this.http.get<{ selectedCurrencyOptions?: ServicePaymentCurrencyOption[] }>('/currencies', {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
   }
 
   /** Searches the platform client index before resolving the payer through WEB-1236. */
@@ -988,32 +1153,67 @@ export class BaseTellerService {
     return this.http.get<ServicePaymentReceipt>(`${this.servicePaymentsPath}/${transactionId}/receipt`);
   }
 
+  /** Lists every catalog denomination, active and inactive, ordered by currency and descending value. */
+  getDenominationCatalog(): Observable<DenominationCatalogEntry[]> {
+    return this.http.get<DenominationCatalogEntry[]>(this.denominationsPath, {
+      context: this.liveRead()
+    });
+  }
+
+  /**
+   * Registers a denomination (WEB-1511). Never retried automatically: an uncertain outcome is resolved by
+   * refreshing the catalog. Errors are rendered inline by the registration dialog.
+   */
+  registerDenomination(payload: DenominationRegistrationRequest): Observable<DenominationCatalogEntry> {
+    return this.http.post<DenominationCatalogEntry>(this.denominationsPath, payload, {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
+  }
+
+  /** Activates an inactive denomination; activating an active one returns it unchanged. */
+  activateDenomination(denominationId: FineractId): Observable<DenominationCatalogEntry> {
+    return this.http.post<DenominationCatalogEntry>(`${this.denominationsPath}/${denominationId}/activate`, null, {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
+  }
+
   /** Retrieves deployment currencies, denominations, balances, and eligible active cashiers. */
   getCashAllocationContext(officeId: FineractId, currencyCode?: string): Observable<CashAllocationContext> {
     let params = new HttpParams().set('officeId', String(officeId));
     if (currencyCode) {
       params = params.set('currencyCode', currencyCode);
     }
-    return this.http.get<CashAllocationContext>(`${this.cashAllocationsPath}/context`, { params });
+    return this.http.get<CashAllocationContext>(`${this.cashAllocationsPath}/context`, {
+      params,
+      context: this.liveRead()
+    });
   }
 
   /** Validates an allocation and returns the backend-authoritative transaction preview. */
   previewCashAllocation(payload: CashAllocationRequest): Observable<CashAllocationPreview> {
-    return this.http.post<CashAllocationPreview>(`${this.cashAllocationsPath}/preview`, payload);
+    return this.http.post<CashAllocationPreview>(`${this.cashAllocationsPath}/preview`, payload, {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
   }
 
   /** Finalizes an allocation using the request's backend idempotency key. */
   createCashAllocation(payload: CashAllocationRequest): Observable<CashAllocationReceipt> {
-    return this.http.post<CashAllocationReceipt>(this.cashAllocationsPath, payload);
+    return this.http.post<CashAllocationReceipt>(this.cashAllocationsPath, payload, {
+      context: new HttpContext().set(HANDLE_HTTP_ERROR_LOCALLY, true)
+    });
   }
 
   /** Retrieves the immutable completed allocation. */
   getCashAllocation(allocationId: FineractId): Observable<CashAllocationReceipt> {
-    return this.http.get<CashAllocationReceipt>(`${this.cashAllocationsPath}/${allocationId}`);
+    return this.http.get<CashAllocationReceipt>(`${this.cashAllocationsPath}/${allocationId}`, {
+      context: this.liveRead()
+    });
   }
 
   /** Retrieves the immutable receipt through the separately permissioned reprint endpoint. */
   reprintCashAllocationReceipt(allocationId: FineractId): Observable<CashAllocationReceipt> {
-    return this.http.get<CashAllocationReceipt>(`${this.cashAllocationsPath}/${allocationId}/receipt`);
+    return this.http.get<CashAllocationReceipt>(`${this.cashAllocationsPath}/${allocationId}/receipt`, {
+      context: this.liveRead()
+    });
   }
 }

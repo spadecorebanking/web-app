@@ -10,10 +10,10 @@
 import { Injectable, inject } from '@angular/core';
 
 /** rxjs Imports */
-import { Observable } from 'rxjs';
+import { catchError, Observable, of } from 'rxjs';
 
 /** Custom Services */
-import { TasksService } from '../tasks.service';
+import { CheckerSearchTemplate, TasksService } from '../tasks.service';
 
 /**
  * Maker Checker Template resolver.
@@ -23,10 +23,11 @@ export class MakerCheckerTemplate {
   private tasksService = inject(TasksService);
 
   /**
-   * Returns the maker checker template data.
-   * @returns {Observable<any>}
+   * Returns the maker checker template data. Without it the filters offer only "All",
+   * which still lists every pending request, so a failure does not block the inbox.
+   * @returns {Observable<CheckerSearchTemplate>}
    */
-  resolve(): Observable<any> {
-    return this.tasksService.getMakerCheckerTemplate();
+  resolve(): Observable<CheckerSearchTemplate> {
+    return this.tasksService.getMakerCheckerTemplate().pipe(catchError(() => of({})));
   }
 }

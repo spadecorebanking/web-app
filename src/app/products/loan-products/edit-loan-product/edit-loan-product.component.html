@@ -78,6 +78,7 @@
         <mifosx-loan-product-interest-refund-step
           [loanProductsTemplate]="loanProductAndTemplate"
           (supportedInterestRefundTypes)="setSupportedInterestRefundTypes($event)"
+          (supportedFeeRefundTypes)="setSupportedFeeRefundTypes($event)"
         >
         </mifosx-loan-product-interest-refund-step>
         <mifosx-stepper-buttons></mifosx-stepper-buttons>
@@ -126,6 +127,7 @@
           [multiDisburseLoan]="
             loanProductService.isLoanProduct ? loanProductSettingsForm.get('multiDisburseLoan') : null
           "
+          [loanProductSettingsForm]="loanProductSettingsForm"
         >
         </mifosx-loan-product-charges-step>
       </mat-step>

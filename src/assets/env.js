@@ -31,6 +31,7 @@
   window["env"]["defaultFormatDatetime"] = '';
 
   window['env']['preloadClients'] = '';
+  window['env']['preloadLoans'] = '';
 
   // Char delimiter to Export CSV options: ',' ';' '|' ' '
   window['env']['defaultCharDelimiter'] = '';
@@ -40,6 +41,9 @@
 
   // Display or not the BackEnd Info
   window['env']['displayBackEndInfo'] = '';
+
+  // Link opened by "Report issue" in the footer's System information panel. Hidden when empty
+  window['env']['reportIssueUrl'] = '';
 
   // Show minimal production hero on login page
   window['env']['productionMode'] = '';
@@ -58,6 +62,9 @@
 
   // Time in milliseconds for Session idle timeout, default 300000 seconds
   window['env']['sessionIdleTimeout'] = '0';
+
+  // Time in milliseconds before the idle timeout at which the user is warned, default 60000 (1 minute)
+  window['env']['sessionIdleWarning'] = '';
 
   // OAuth Server Enabled
   window['env']['oauthServerEnabled'] = false;
@@ -109,6 +116,9 @@
   // Base URL of the Copilot gateway, which holds the LLM key server-side and runs banking
   // tools as the logged-in officer. Leave empty to use the built-in mock responses.
   window['env']['copilotMcpBaseUrl'] = '';
+  // Fineract datatable the gateway files each Copilot turn in, shown in Audit Trails.
+  // Empty means copilot_conversation.
+  window['env']['copilotHistoryDatatable'] = '';
 
   // Tenant Management administration UI
   // Set to true where the Fineract tenant management plugin is installed (off by default; a server
@@ -147,6 +157,11 @@
 
   // Client Address Location (latitude, longitude, and map)
   window['env']['enableClientAddressLocation'] = false;
+
+  window['env']['enableNpaAccounting'] = false;
+
+  // Mexican VAT (IVA) breakdown from the MX IVA plugin in the loan General tab
+  window['env']['enableMxIva'] = false;
 
   // Password Configuration
   window['env']['minPasswordLength'] = 8;

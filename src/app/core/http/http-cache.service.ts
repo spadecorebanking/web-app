@@ -8,13 +8,14 @@
 
 /** Angular Imports */
 import { Injectable } from '@angular/core';
-import { HttpResponse } from '@angular/common/http';
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 
 /** Other Imports */
 import { each } from 'lodash';
 
 /** Custom Services */
 import { Logger } from '../logger/logger.service';
+import { currentSessionEpoch } from '../authentication/session-epoch';
 
 /** Initialize Logger */
 const log = new Logger('HttpCacheService');
@@ -36,8 +37,24 @@ export class HttpCacheService {
   private cachedData: { [key: string]: HttpCacheEntry } = {};
   private storage: Storage | null = null;
 
+  /** Session generation the cached entries belong to. */
+  private sessionEpoch = currentSessionEpoch();
+
+  /** Advances each time the whole cache is emptied, e.g. after a write or a session change. */
+  private generation = 0;
+
   constructor() {
     this.loadCacheData();
+  }
+
+  /**
+   * Returns the current cache generation. A response read while the generation was
+   * different may be older than the last write and must not be stored.
+   * @return {number} The cache generation.
+   */
+  currentGeneration(): number {
+    this.dropEntriesOfEndedSession();
+    return this.generation;
   }
 
   /**
@@ -47,6 +64,7 @@ export class HttpCacheService {
    * @param {Date=} lastUpdated The cache last update, current date is used if not specified.
    */
   setCacheData(url: string, data: HttpResponse<any>, lastUpdated?: Date) {
+    this.dropEntriesOfEndedSession();
     this.cachedData[url] = {
       lastUpdated: lastUpdated || new Date(),
       data: data
@@ -58,17 +76,25 @@ export class HttpCacheService {
   /**
    * Gets the cached data for the specified request.
    * @param {!string} url The request URL.
+   * @param {number=} maxAgeMs If given, an entry older than this many milliseconds is dropped and not returned.
    * @return {?ResponseOptions} The cached data or null if no cached data exists for this request.
    */
-  getCacheData(url: string): HttpResponse<any> | null {
+  getCacheData(url: string, maxAgeMs?: number): HttpResponse<any> | null {
+    this.dropEntriesOfEndedSession();
     const cacheEntry = this.cachedData[url];
 
-    if (cacheEntry) {
-      log.debug(`Cache hit for key: "${url}"`);
-      return cacheEntry.data;
+    if (!cacheEntry) {
+      return null;
     }
 
-    return null;
+    if (maxAgeMs !== undefined && Date.now() - new Date(cacheEntry.lastUpdated).getTime() > maxAgeMs) {
+      log.debug(`Cache expired for key: "${url}"`);
+      this.clearCache(url);
+      return null;
+    }
+
+    log.debug(`Cache hit for key: "${url}"`);
+    return cacheEntry.data;
   }
 
   /**
@@ -77,7 +103,22 @@ export class HttpCacheService {
    * @return {?HttpCacheEntry} The cache entry or null if no cache entry exists for this request.
    */
   getHttpCacheEntry(url: string): HttpCacheEntry | null {
+    this.dropEntriesOfEndedSession();
     return this.cachedData[url] || null;
+  }
+
+  /**
+   * Empties the cache when a session has started or ended since the entries were stored
+   * (a login, logout, sign-in in another tab or a session the server rejected), so one
+   * user's responses are never served to the next user of the same browser tab.
+   */
+  private dropEntriesOfEndedSession(): void {
+    const epoch = currentSessionEpoch();
+    if (epoch !== this.sessionEpoch) {
+      this.sessionEpoch = epoch;
+      this.cleanCache();
+      log.debug('Cache cleared because the session changed');
+    }
   }
 
   /**
@@ -96,15 +137,25 @@ export class HttpCacheService {
    */
   cleanCache(expirationDate?: Date) {
     if (expirationDate) {
+      const expirationTime = expirationDate.getTime();
       each(this.cachedData, (value: HttpCacheEntry, key: string) => {
-        if (expirationDate >= value.lastUpdated) {
+        const lastUpdatedTime = new Date(value.lastUpdated).getTime();
+        if (expirationTime >= lastUpdatedTime) {
           delete this.cachedData[key];
         }
       });
+      this.saveCacheData();
     } else {
       this.cachedData = {};
+      this.generation++;
+      if (this.storage) {
+        if (typeof this.storage.removeItem === 'function') {
+          this.storage.removeItem(this.cachePersistenceStorageKey);
+        } else {
+          delete this.storage[this.cachePersistenceStorageKey];
+        }
+      }
     }
-    this.saveCacheData();
   }
 
   /**
@@ -122,12 +173,84 @@ export class HttpCacheService {
 
   private saveCacheData() {
     if (this.storage) {
-      this.storage[this.cachePersistenceStorageKey] = JSON.stringify(this.cachedData);
+      try {
+        const serializedData: { [key: string]: any } = {};
+        each(this.cachedData, (entry: HttpCacheEntry, key: string) => {
+          const headers: { [name: string]: string[] } = {};
+          if (entry.data?.headers && typeof entry.data.headers.keys === 'function') {
+            entry.data.headers.keys().forEach((headerKey: string) => {
+              const values = entry.data.headers.getAll(headerKey);
+              if (values) {
+                headers[headerKey] = values;
+              }
+            });
+          }
+          serializedData[key] = {
+            lastUpdated: entry.lastUpdated,
+            data: {
+              body: entry.data?.body,
+              status: entry.data?.status,
+              statusText: entry.data?.statusText,
+              url: entry.data?.url,
+              headers
+            }
+          };
+        });
+        const serializedString = JSON.stringify(serializedData);
+        if (typeof this.storage.setItem === 'function') {
+          this.storage.setItem(this.cachePersistenceStorageKey, serializedString);
+        } else {
+          this.storage[this.cachePersistenceStorageKey] = serializedString;
+        }
+      } catch (error) {
+        log.warn(`Failed to save cache to storage: ${error}`);
+      }
     }
   }
 
   private loadCacheData() {
-    const data = this.storage ? this.storage[this.cachePersistenceStorageKey] : null;
-    this.cachedData = data ? JSON.parse(data) : {};
+    const data = this.storage
+      ? typeof this.storage.getItem === 'function'
+        ? this.storage.getItem(this.cachePersistenceStorageKey)
+        : this.storage[this.cachePersistenceStorageKey]
+      : null;
+    this.cachedData = {};
+    if (data) {
+      try {
+        const parsed = JSON.parse(data);
+        each(parsed, (entry: any, key: string) => {
+          if (!entry || typeof entry !== 'object' || !entry.data || typeof entry.data !== 'object') {
+            return;
+          }
+          if (entry.data.headers && 'normalizedNames' in entry.data.headers) {
+            return;
+          }
+          const lastUpdated = new Date(entry.lastUpdated);
+          if (isNaN(lastUpdated.getTime())) {
+            return;
+          }
+          let headers = new HttpHeaders();
+          if (entry.data.headers && typeof entry.data.headers === 'object') {
+            each(entry.data.headers, (val: any, headerKey: string) => {
+              if (typeof val === 'string' || Array.isArray(val)) {
+                headers = headers.set(headerKey, val);
+              }
+            });
+          }
+          this.cachedData[key] = {
+            lastUpdated,
+            data: new HttpResponse({
+              body: entry.data.body !== undefined ? entry.data.body : null,
+              headers,
+              status: typeof entry.data.status === 'number' ? entry.data.status : 200,
+              statusText: entry.data.statusText || 'OK',
+              url: entry.data.url || undefined
+            })
+          };
+        });
+      } catch {
+        this.cachedData = {};
+      }
+    }
   }
 }

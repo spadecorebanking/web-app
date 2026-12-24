@@ -6,6 +6,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -24,6 +25,9 @@ describe('ViewTransactionComponent', () => {
   let dialogStub: any;
   let routerStub: any;
   let dialogResult: any;
+  let alertServiceStub: { alert: jest.Mock };
+  /** Fineract's answer when maker-checker stores the command for a checker. */
+  const heldResponse = { commandId: 41, resourceId: 1, rollbackTransaction: true };
 
   /**
    * Builds the resolved transaction with only the fields the actions read.
@@ -85,12 +89,19 @@ describe('ViewTransactionComponent', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        { provide: ChangeDetectorRef, useValue: { markForCheck: jest.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
             data: of({ loansAccountTransaction: transactionData }),
-            parent: { data: of({ loanDetailsAssociationData }) },
-            snapshot: { params: { loanId: '1', clientId: '5' } }
+            parent: { data: of({ loanDetailsAssociationData }), snapshot: { params: { loanId: '1' } } },
+            pathFromRoot: [
+              { snapshot: { paramMap: { get: (key: string) => (key === 'clientId' ? '5' : null) } } }
+            ],
+            snapshot: {
+              params: { loanId: '1', clientId: '5' },
+              paramMap: { get: (key: string) => ({ loanId: '1', clientId: '5' })[key] ?? null }
+            }
           }
         },
         { provide: Router, useValue: routerStub },
@@ -98,7 +109,7 @@ describe('ViewTransactionComponent', () => {
         { provide: MatDialog, useValue: dialogStub },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },
         { provide: OrganizationService, useValue: { getPaymentTypesWithCode: () => of([]) } },
-        { provide: AlertService, useValue: { alert: jest.fn() } },
+        { provide: AlertService, useValue: alertServiceStub },
         {
           provide: LoanProductService,
           useValue: {
@@ -126,6 +137,7 @@ describe('ViewTransactionComponent', () => {
   }
 
   beforeEach(() => {
+    alertServiceStub = { alert: jest.fn() };
     dialogResult = { data: { value: { note: ' Wrong amount ', reversalExternalId: '' } } };
     loansServiceStub = {
       executeLoansAccountTransactionsCommand: jest.fn().mockReturnValue(of({ resourceId: 77 }))
@@ -316,6 +328,43 @@ describe('ViewTransactionComponent', () => {
       expect(payload.reversalExternalId).toBeUndefined();
     });
 
+    it('returns to the transaction list without a message once the reversal ran', () => {
+      const component = createComponent(transaction(2));
+
+      component.undoTransaction();
+
+      expect(routerStub.navigate).toHaveBeenCalledWith(
+        ['../'],
+        expect.objectContaining({ relativeTo: expect.anything() })
+      );
+      expect(alertServiceStub.alert).not.toHaveBeenCalled();
+    });
+
+    it('says the reversal was sent for approval when maker-checker holds it', () => {
+      loansServiceStub.executeLoansAccountTransactionsCommand.mockReturnValue(of(heldResponse));
+      const component = createComponent(transaction(2));
+
+      component.undoTransaction();
+
+      expect(alertServiceStub.alert).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'Pending Approval', message: 'labels.text.Request sent for approval' })
+      );
+      expect(routerStub.navigate).toHaveBeenCalledWith(
+        ['../'],
+        expect.objectContaining({ relativeTo: expect.anything() })
+      );
+    });
+
+    it('says an undone charge-off was sent for approval when maker-checker holds it', () => {
+      dialogResult = { confirm: true };
+      loansServiceStub.executeLoansAccountTransactionsCommand.mockReturnValue(of(heldResponse));
+      const component = createComponent(transaction(27, { type: { id: 27, chargeoff: true } }));
+
+      component.undoTransaction();
+
+      expect(alertServiceStub.alert).toHaveBeenCalledWith(expect.objectContaining({ type: 'Pending Approval' }));
+    });
+
     it('undoes a Term Loan charge-off on the loan instead of the transaction', () => {
       dialogResult = { confirm: true };
       const component = createComponent(transaction(27, { type: { id: 27, chargeoff: true } }));
@@ -370,6 +419,29 @@ describe('ViewTransactionComponent', () => {
       expect(component.willReopenLoan).toBe(false);
       component.undoTransaction();
       expect(dialogStub.open.mock.calls[0][1].data.warning).toBeUndefined();
+    });
+  });
+
+  describe('account transfer transactions', () => {
+    it('offers no adjust, reverse or chargeback on one side of a transfer', () => {
+      const component = createComponent(
+        transaction(2, { type: { id: 2, repayment: true }, transfer: { id: 9, reversed: false } })
+      );
+
+      expect(component.isAccountTransfer).toBe(true);
+      expect(component.allowEdition).toBe(false);
+      expect(component.allowUndo).toBe(false);
+      expect(component.allowChargeback).toBe(false);
+      expect(component.allowAdjustByDelta).toBe(false);
+    });
+
+    it('keeps the actions on a repayment without a transfer', () => {
+      const component = createComponent(transaction(2, { type: { id: 2, repayment: true }, transfer: null }));
+
+      expect(component.isAccountTransfer).toBe(false);
+      expect(component.allowEdition).toBe(true);
+      expect(component.allowUndo).toBe(true);
+      expect(component.allowChargeback).toBe(true);
     });
   });
 });

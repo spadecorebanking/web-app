@@ -8,13 +8,14 @@
 
 /** Angular Imports */
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 
 /** rxjs Imports */
 import { Observable } from 'rxjs';
 
 /** Custom Services */
 import { SettingsService } from 'app/settings/settings.service';
+import { BYPASS_HTTP_CACHE } from 'app/core/http/cache.interceptor';
 
 /**
  * Products service.
@@ -29,8 +30,9 @@ export class ProductsService {
   /**
    * @returns {Observable<any>} Loan products data
    */
-  getLoanProducts(productType: string): Observable<any> {
-    return this.http.get(`/${productType}`);
+  getLoanProducts(productType: string, fields?: string): Observable<any> {
+    const params = fields ? new HttpParams().set('fields', fields) : undefined;
+    return this.http.get(`/${productType}`, { params });
   }
 
   /**
@@ -155,10 +157,13 @@ export class ProductsService {
   }
 
   /**
+   * @param {boolean} bypassCache Whether to read the charges from the server even when they are cached.
    * @returns {Observable<any>} Charges data.
    */
-  getCharges(): Observable<any> {
-    return this.http.get('/charges');
+  getCharges(bypassCache = false): Observable<any> {
+    return this.http.get('/charges', {
+      context: new HttpContext().set(BYPASS_HTTP_CACHE, bypassCache)
+    });
   }
 
   getChargesTemplate(): Observable<any> {

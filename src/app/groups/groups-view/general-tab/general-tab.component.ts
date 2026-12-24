@@ -8,7 +8,7 @@
 
 /** Angular Imports */
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import {
   MatTable,
@@ -24,10 +24,19 @@ import {
 } from '@angular/material/table';
 import { MatTooltip } from '@angular/material/tooltip';
 import { StatusLookupPipe } from '../../../pipes/status-lookup.pipe';
+import { StatusLabelPipe } from '../../../pipes/status-label.pipe';
 import { AccountsFilterPipe } from '../../../pipes/accounts-filter.pipe';
 import { DateFormatPipe } from '../../../pipes/date-format.pipe';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 import { GroupsService } from '../../groups.service';
+
+/** The fields of a group's client member that a JLG loan application needs. */
+export interface JlgLoanMember {
+  /** Client id of the member. */
+  id: number;
+  /** Whether the client is active. */
+  active: boolean;
+}
 
 /**
  * Groups View General Tab Component.
@@ -51,6 +60,7 @@ import { GroupsService } from '../../groups.service';
     MatRowDef,
     MatRow,
     StatusLookupPipe,
+    StatusLabelPipe,
     AccountsFilterPipe,
     DateFormatPipe
   ],
@@ -58,6 +68,7 @@ import { GroupsService } from '../../groups.service';
 })
 export class GeneralTabComponent {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private groupsService = inject(GroupsService);
 
   /** Group's all accounts data */
@@ -200,5 +211,29 @@ export class GeneralTabComponent {
    */
   routeEdit($event: MouseEvent) {
     $event.stopPropagation();
+  }
+
+  /**
+   * Whether a JLG loan application can be started for the member: Fineract needs an active group and an active client.
+   * @param member Group client member
+   */
+  canApplyForJlgLoan(member: JlgLoanMember): boolean {
+    return !!this.groupViewData?.active && !!member?.active;
+  }
+
+  /**
+   * Opens the loan application for a JLG loan to one member of the group.
+   * @param member Group client member
+   * @param $event Mouse Event
+   */
+  applyForJlgLoan(member: JlgLoanMember, $event: MouseEvent) {
+    $event.stopPropagation();
+    this.router.navigate(
+      [
+        '../loans-accounts',
+        'create'
+      ],
+      { relativeTo: this.route, queryParams: { clientId: member.id } }
+    );
   }
 }

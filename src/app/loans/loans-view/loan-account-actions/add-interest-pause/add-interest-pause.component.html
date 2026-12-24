@@ -62,8 +62,8 @@
           <button
             mat-raised-button
             color="primary"
-            [disabled]="!interestPauseLoanForm.valid"
-            *mifosxHasPermission="'DISBURSE_LOAN'"
+            [disabled]="!interestPauseLoanForm.valid || isSubmitting"
+            *mifosxHasPermission="'CREATE_INTEREST_PAUSE'"
           >
             {{ 'labels.buttons.Submit' | translate }}
           </button>

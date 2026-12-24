@@ -159,7 +159,7 @@
       @if (getBreach()) {
         <div class="flex-fill layout-row">
           <span class="flex-40">{{ 'labels.inputs.Breach Grace Days' | translate }}:</span>
-          <span class="flex-60">{{ loanProduct.breachGraceDays ?? 0 | formatNumber }}</span>
+          <span class="flex-60">{{ loanProduct.breachGraceDays ?? 0 | formatNumber: '' : 0 }}</span>
         </div>
         @let breachStartTypeOption =
           getStartTypeOption(loanProduct.breachStartType, loanProductsTemplate?.breachStartTypeOptions);
@@ -184,7 +184,7 @@
         <div class="flex-fill layout-row">
           <span class="flex-40">{{ 'labels.inputs.Over Amount' | translate }}:</span>
           @if (loanProduct.overAppliedCalculationType === 'percentage') {
-            <span class="flex-60">{{ loanProduct.overAppliedNumber | formatNumber: 0 }} %</span>
+            <span class="flex-60">{{ loanProduct.overAppliedNumber | formatNumber }} %</span>
           }
           @if (loanProduct.overAppliedCalculationType === 'flat') {
             <span class="flex-60"
@@ -431,7 +431,9 @@
         <span class="flex-40"
           >{{ 'labels.inputs.Minimum days between disbursal and first repayment date' | translate }}:</span
         >
-        <span class="flex-60">{{ loanProduct.minimumDaysBetweenDisbursalAndFirstRepayment | formatNumber }}</span>
+        <span class="flex-60">{{
+          loanProduct.minimumDaysBetweenDisbursalAndFirstRepayment | formatNumber: '' : 0
+        }}</span>
       </div>
     }
     <h3 class="mat-h3 flex-fill">{{ 'labels.heading.Settings' | translate }}</h3>
@@ -445,7 +447,7 @@
     @if (loanProductService.isWorkingCapital) {
       <div class="flex-fill layout-row">
         <span class="flex-40">{{ 'labels.inputs.Net Present Value day count' | translate }}:</span>
-        <span class="flex-60">{{ loanProduct.npvDayCount | formatNumber }}</span>
+        <span class="flex-60">{{ loanProduct.npvDayCount | formatNumber: '' : 0 }}</span>
       </div>
       <div class="flex-fill layout-row">
         <span class="flex-40">{{ 'labels.inputs.Payment Allocation Transactions' | translate }}:</span>
@@ -547,6 +549,14 @@
           </span>
         </div>
       }
+      @if (isAdvancedPaymentAllocation && supportedFeeRefundTypes?.length > 0) {
+        <div class="flex-fill layout-row">
+          <span class="flex-40">{{ 'labels.inputs.Supported Fee Refund Types' | translate }}:</span>
+          <span class="flex-60">
+            {{ mapHumanReadableValueStringEnumOptionDataList(supportedFeeRefundTypes) }}
+          </span>
+        </div>
+      }
       @if (showDownPaymentsSection) {
         <h3 class="mat-h3 flex-fill">{{ 'labels.inputs.Down Payments' | translate }}</h3>
         <mat-divider [inset]="true"></mat-divider>
@@ -606,7 +616,7 @@
       @if (loanProduct.delinquencyGraceDays || loanProduct.delinquencyGraceDays === 0) {
         <div class="flex-fill layout-row">
           <span class="flex-40">{{ 'labels.inputs.Delinquency Grace Days' | translate }}:</span>
-          <span class="flex-60">{{ loanProduct.delinquencyGraceDays | formatNumber }}</span>
+          <span class="flex-60">{{ loanProduct.delinquencyGraceDays | formatNumber: '' : 0 }}</span>
         </div>
       }
       @let delinquencyStartTypeOption =
@@ -1198,15 +1208,17 @@
             [withTitle]="'47%'"
           >
           </mifosx-gl-account-display>
-          @if (loanProduct.accountingRule.id === 3 || loanProduct.accountingRule.id === 4) {
+          @if (showReceivableAccounts) {
             <div class="flex-fill layout-row-wrap responsive-column">
-              <mifosx-gl-account-display
-                class="flex-100"
-                [accountTitle]="'Interest Receivable'"
-                [glAccount]="accountingMappings.receivableInterestAccount"
-                [withTitle]="'47%'"
-              >
-              </mifosx-gl-account-display>
+              @if (loanProductService.isLoanProduct) {
+                <mifosx-gl-account-display
+                  class="flex-100"
+                  [accountTitle]="'Interest Receivable'"
+                  [glAccount]="accountingMappings.receivableInterestAccount"
+                  [withTitle]="'47%'"
+                >
+                </mifosx-gl-account-display>
+              }
               <mifosx-gl-account-display
                 class="flex-100"
                 [accountTitle]="'Fees Receivable'"
@@ -1311,6 +1323,33 @@
             class="flex-100"
             [accountTitle]="'Income from Buy down fees'"
             [glAccount]="accountingMappings.incomeFromBuyDownAccount"
+            [withTitle]="'47%'"
+          >
+          </mifosx-gl-account-display>
+        }
+        @if (accountingMappings.incomeFromGoodwillCreditInterestAccount) {
+          <mifosx-gl-account-display
+            class="flex-100"
+            [accountTitle]="'Income from Goodwill Credit Interest'"
+            [glAccount]="accountingMappings.incomeFromGoodwillCreditInterestAccount"
+            [withTitle]="'47%'"
+          >
+          </mifosx-gl-account-display>
+        }
+        @if (accountingMappings.incomeFromGoodwillCreditFeesAccount) {
+          <mifosx-gl-account-display
+            class="flex-100"
+            [accountTitle]="'Income from Goodwill Credit Fees'"
+            [glAccount]="accountingMappings.incomeFromGoodwillCreditFeesAccount"
+            [withTitle]="'47%'"
+          >
+          </mifosx-gl-account-display>
+        }
+        @if (accountingMappings.incomeFromGoodwillCreditPenaltyAccount) {
+          <mifosx-gl-account-display
+            class="flex-100"
+            [accountTitle]="'Income from Goodwill Credit Penalty'"
+            [glAccount]="accountingMappings.incomeFromGoodwillCreditPenaltyAccount"
             [withTitle]="'47%'"
           >
           </mifosx-gl-account-display>
