@@ -111,11 +111,17 @@ body {
    * - brand: fills, links, focus rings, active states (#6155f5: 5.09:1 on white).
    * - brand-strong: brand text on a brand tint, where the mid-tone measures only
    *   4.1:1 (#4035c4 on the strong tint: 6.5:1).
-   * - brand-deep: deep fills under white text, the same in both themes.
+   * - brand-deep: the same in both themes, like upstream's navy --ds-blue-900,
+   *   which plays two parts: a fill under white text, and in dark mode the text
+   *   on a light brand accent (teller buttons, selected step icons). brand-700
+   *   alone is too light for the second part (#4035c4 on #9d97ff: 3.29:1), so it
+   *   is brand-700 darkened to 65%: #2a227f for Spade. For every preset in
+   *   theme.model.ts it measures at least 5.05:1 on the preset's light tone and
+   *   11.99:1 under white text. Derived, so a tenant's brand still shows.
    */
   --spade-brand: var(--brand-primary-500);
   --spade-brand-strong: var(--brand-primary-700);
-  --spade-brand-deep: var(--brand-primary-700);
+  --spade-brand-deep: color-mix(in srgb, var(--brand-primary-700) 65%, #000);
 
   /* Label colour on a brand fill. White on #6155f5 is 5.09:1. */
   --spade-on-brand: #fff;
@@ -156,14 +162,21 @@ body.dark-theme {
   --spade-text-1: #f4f4f5; /* 16.3:1 on surface */
   --spade-text-2: #a1a1aa; /* 6.2:1 on surface-muted */
   --spade-text-3: #8b8b94; /* 4.7:1 on surface-muted */
+
+  /*
+   * Soft status tints are opaque: 14% of the status hue over the surface,
+   * precomputed. A translucent tint would change with whatever sits behind it,
+   * and computed-style contrast checks (the upstream Playwright suite) cannot
+   * see through alpha. Each status colour on its tint is 8.2:1 or more.
+   */
   --spade-success: #6ee7b7;
-  --spade-success-soft: rgb(16 185 129 / 14%);
+  --spade-success-soft: #162e28; /* 14% rgb(16 185 129) over #17171a; 9.47:1 */
   --spade-warning: #fcd34d;
-  --spade-warning-soft: rgb(245 158 11 / 14%);
+  --spade-warning-soft: #362a18; /* 14% rgb(245 158 11) over #17171a; 9.70:1 */
   --spade-danger: #fca5a5;
-  --spade-danger-soft: rgb(239 68 68 / 14%);
+  --spade-danger-soft: #351d20; /* 14% rgb(239 68 68) over #17171a; 8.21:1 */
   --spade-info: #7dd3fc;
-  --spade-info-soft: rgb(14 165 233 / 14%);
+  --spade-info-soft: #162b37; /* 14% rgb(14 165 233) over #17171a; 8.78:1 */
 
   /*
    * Dark mode uses the light brand tone for fills, text and tints alike: it is
@@ -469,8 +482,9 @@ body.light-theme .mat-toolbar.mat-primary :focus-visible {
  * brand-500 under white text (5.09:1). In dark mode the primary role is the
  * light brand-100, which made a glaring slab and, where upstream hard-codes
  * white text (.account-card .header), about 2.3:1. Dark mode fills it with the
- * deep brand tone instead, under white text: at least 7.5:1 for every preset
- * in theme.model.ts, and the same hue, so tenant branding still shows.
+ * deep brand tone instead, under white text: 12.09:1 for Spade and at least
+ * 11.99:1 for every preset in theme.model.ts, in the brand's own hue, so
+ * tenant branding still shows.
  *
  * Two header systems exist upstream:
  *  - <mifosx-account-header> paints --md-sys-color-primary/on-primary with

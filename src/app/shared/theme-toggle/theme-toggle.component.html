@@ -5,44 +5,12 @@
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
 -->
-
-<!--
-  Theme menu trigger. Its accessible name says both what it is and what is
-  active ("Theme: System"), so the state is announced without opening the menu.
--->
 <button
   mat-icon-button
   class="m-l-5 m-r-5"
-  [matMenuTriggerFor]="themeMenu"
-  [matTooltip]="('labels.inputs.Theme' | translate) + ': ' + (current.label | translate)"
-  [attr.aria-label]="('labels.inputs.Theme' | translate) + ': ' + (current.label | translate)"
+  (click)="toggleTheme()"
+  [matTooltip]="themeToggleLabel | translate"
+  [attr.aria-label]="themeToggleLabel | translate"
 >
-  <mifosx-m3-icon [name]="current.icon" aria-hidden="true"></mifosx-m3-icon>
+  <mifosx-m3-icon [name]="darkModeOn ? 'wb_sunny' : 'nights_stay'"></mifosx-m3-icon>
 </button>
-
-<mat-menu #themeMenu="matMenu" class="mifosx-theme-menu" xPosition="before">
-  @for (option of options; track option.mode) {
-    <button
-      mat-menu-item
-      role="menuitemradio"
-      [attr.aria-checked]="option.mode === mode"
-      [class.mifosx-theme-menu__item--active]="option.mode === mode"
-      (click)="select(option.mode)"
-    >
-      <!-- Icons are ligature text: hidden so the item is announced as just its label. -->
-      <mifosx-m3-icon
-        matMenuItemIcon
-        class="mifosx-theme-menu__icon"
-        [name]="option.icon"
-        [size]="20"
-        aria-hidden="true"
-      ></mifosx-m3-icon>
-      <span class="mifosx-theme-menu__row">
-        <span>{{ option.label | translate }}</span>
-        @if (option.mode === mode) {
-          <mifosx-m3-icon class="mifosx-theme-menu__check" name="check" [size]="18" aria-hidden="true"></mifosx-m3-icon>
-        }
-      </span>
-    </button>
-  }
-</mat-menu>

@@ -263,8 +263,25 @@ test.describe('Investment Simulator — mocked BE-03 contracts', () => {
     await page.getByRole('button', { name: 'Simulate', exact: true }).click();
     const figure = page.locator('.result-figures > div').first();
     await expect(figure).toBeVisible();
-    // --ds-surface-alt switches from #f4f7fb (light) to #101d2d (dark).
-    expect(await figure.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(16, 29, 45)');
+    // The figure is painted with --ds-surface-alt, which switches with the theme (Mifos:
+    // #f4f7fb light, #101d2d dark). Resolved in the page so any palette passes.
+    const surfaces = await figure.evaluate((element) => {
+      const surfaceAlt = () => {
+        const probe = document.body.appendChild(document.createElement('span'));
+        probe.style.backgroundColor = 'var(--ds-surface-alt)';
+        const value = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return value;
+      };
+      const figureBackground = getComputedStyle(element).backgroundColor;
+      const dark = surfaceAlt();
+      document.body.classList.remove('dark-theme');
+      const light = surfaceAlt();
+      document.body.classList.add('dark-theme');
+      return { figureBackground, dark, light };
+    });
+    expect(surfaces.figureBackground).toBe(surfaces.dark);
+    expect(surfaces.dark).not.toBe(surfaces.light);
     await page.screenshot({ path: shots + 'dark-theme-result.png', fullPage: true });
   });
 

@@ -16,24 +16,19 @@ import { ThemingService } from './theming.service';
 
 describe('ThemeToggleComponent', () => {
   let fixture: ComponentFixture<ThemeToggleComponent>;
-  let mode: BehaviorSubject<ThemeMode>;
+  let theme: BehaviorSubject<string>;
   let setMode: jest.Mock;
 
-  /** The trigger button, the only element rendered until the menu opens. */
-  function trigger(): HTMLButtonElement {
-    return fixture.nativeElement.querySelector('button');
-  }
-
-  /** Opens the menu and returns its items, which render in the overlay. */
-  function openMenu(): HTMLButtonElement[] {
-    trigger().click();
-    fixture.detectChanges();
-    return Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]'));
+  /** The toggle: upstream's contract is exactly one button. */
+  function button(): HTMLButtonElement {
+    const buttons = fixture.nativeElement.querySelectorAll('button');
+    expect(buttons).toHaveLength(1);
+    return buttons[0];
   }
 
   beforeEach(() => {
-    mode = new BehaviorSubject<ThemeMode>('system');
-    setMode = jest.fn((next: ThemeMode) => mode.next(next));
+    theme = new BehaviorSubject('light-theme');
+    setMode = jest.fn((mode: ThemeMode) => theme.next(mode === 'dark' ? 'dark-theme' : 'light-theme'));
     TestBed.configureTestingModule({
       imports: [
         ThemeToggleComponent,
@@ -41,55 +36,38 @@ describe('ThemeToggleComponent', () => {
       ],
       providers: [
         provideNoopAnimations(),
-        { provide: ThemingService, useValue: { mode, setMode } }
+        {
+          provide: ThemingService,
+          useValue: { theme, setMode, isDarkMode: () => theme.value === 'dark-theme' }
+        }
       ]
     });
     fixture = TestBed.createComponent(ThemeToggleComponent);
     fixture.detectChanges();
   });
 
-  it('names the trigger after the active mode', () => {
+  it('keeps the upstream accessible name for the theme it switches to', () => {
     // No translations are loaded, so the keys themselves are rendered.
-    expect(trigger().getAttribute('aria-label')).toBe('labels.inputs.Theme: labels.inputs.System');
-    expect(trigger().textContent).toContain('brightness_auto');
-
-    mode.next('dark');
-    fixture.detectChanges();
-
-    expect(trigger().getAttribute('aria-label')).toBe('labels.inputs.Theme: labels.inputs.Dark');
-    expect(trigger().textContent).toContain('dark_mode');
+    expect(button().getAttribute('aria-label')).toBe('tooltips.Switch to dark theme');
   });
 
-  it('lists System, Light and Dark as radio items with the active one checked', () => {
-    const items = openMenu();
-
-    expect(items.map((item) => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      expect.stringContaining('labels.inputs.System'),
-      expect.stringContaining('labels.inputs.Light'),
-      expect.stringContaining('labels.inputs.Dark')
-    ]);
-    expect(items.map((item) => item.getAttribute('role'))).toEqual([
-      'menuitemradio',
-      'menuitemradio',
-      'menuitemradio'
-    ]);
-    expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'false',
-      'false'
-    ]);
-  });
-
-  it('applies the picked mode through the theming service', () => {
-    const [
-      ,
-      light
-    ] = openMenu();
-
-    light.click();
+  it('records the other theme as an explicit mode on click', () => {
+    button().click();
     fixture.detectChanges();
 
-    expect(setMode).toHaveBeenCalledWith('light');
-    expect(trigger().getAttribute('aria-label')).toBe('labels.inputs.Theme: labels.inputs.Light');
+    expect(setMode).toHaveBeenCalledWith('dark');
+    expect(button().getAttribute('aria-label')).toBe('tooltips.Switch to light theme');
+
+    button().click();
+    fixture.detectChanges();
+
+    expect(setMode).toHaveBeenLastCalledWith('light');
+  });
+
+  it('follows a theme applied elsewhere, such as the OS in System mode', () => {
+    theme.next('dark-theme');
+    fixture.detectChanges();
+
+    expect(button().getAttribute('aria-label')).toBe('tooltips.Switch to light theme');
   });
 });

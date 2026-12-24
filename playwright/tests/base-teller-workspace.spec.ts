@@ -1059,9 +1059,15 @@ test.describe('responsive layout and themes', () => {
     const colours = await page.evaluate(() => {
       const bg = (selector: string) =>
         getComputedStyle(document.querySelector(selector) as HTMLElement).backgroundColor;
-      return { header: bg('.session-header'), card: bg('.op-card'), page: bg('body') };
+      // The deep brand token as this build defines it (Mifos navy #0d2b5e; the Spade
+      // build derives it from the brand), resolved the way the header resolves it.
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.backgroundColor = 'var(--ds-blue-900)';
+      const deepBrand = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { header: bg('.session-header'), card: bg('.op-card'), page: bg('body'), deepBrand };
     });
-    expect(colours.header).toBe('rgb(13, 43, 94)');
+    expect(colours.header).toBe(colours.deepBrand);
     expect(colours.card).not.toBe('rgb(255, 255, 255)');
     expect(colours.card).not.toBe(colours.header);
     // Mifos blue stays the accent: the operation icon uses the blue token, never green.

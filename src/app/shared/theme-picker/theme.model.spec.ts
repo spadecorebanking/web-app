@@ -91,6 +91,26 @@ describe('primary colour themes', () => {
     }
   });
 
+  it('keeps the deep brand tone legible under white and on the light hue', () => {
+    // _spade.scss derives --spade-brand-deep as color-mix(in srgb, dark 65%, #000):
+    // a fill under white text, and in dark mode the text on a light-hue accent.
+    const deep = (hex: string) =>
+      '#' +
+      [
+        1,
+        3,
+        5
+      ]
+        .map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.65))
+        .map((channel) => channel.toString(16).padStart(2, '0'))
+        .join('');
+    expect(deep('#4035c4')).toBe('#2a227f');
+    for (const theme of PRIMARY_COLOR_THEMES) {
+      expect(contrastWithWhite(deep(theme.dark))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(deep(theme.dark), theme.light)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   describe('resolvePrimaryColorTheme', () => {
     it('resolves a known id', () => {
       expect(resolvePrimaryColorTheme('green').id).toBe('green');

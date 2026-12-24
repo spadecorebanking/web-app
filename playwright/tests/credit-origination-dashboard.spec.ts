@@ -487,7 +487,10 @@ test.describe('board localization', () => {
     const start = await page.evaluate(() => performance.timeOrigin);
     const loanUrl = page.url();
     const requestCount = requests.length;
-    const spanishResponse = page.waitForResponse('**/assets/translations/es-MX.json');
+    // Matched on the path: a build may add a cache-busting query (Spade: `es-MX.json?v=<build>`).
+    const spanishResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/assets/translations/es-MX.json')
+    );
     await selectLanguage(/^Español(?: \(Spanish\))?$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'es-MX');
     const catalog = await spanishResponse;

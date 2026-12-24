@@ -7,10 +7,21 @@
  */
 
 import { test, expect, Page } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 // Frontend contract tests for the Connection card on the login page. The backend is synthetic,
 // so the connection can be cut, hung and restored on demand.
 test.use({ storageState: { cookies: [], origins: [] } });
+
+/**
+ * The card's row labels as the served English catalogue renders them. Reading them
+ * from the catalogue keeps these tests valid for a white-labelled build that
+ * renames the products (the Spade build shows "Spade® Core" for Apache Fineract).
+ */
+const VERSION_LABELS: Record<string, string> = JSON.parse(
+  readFileSync(join(__dirname, '../../src/assets/translations/en-US.json'), 'utf8')
+).labels.version;
 
 /** How the synthetic health endpoint answers. */
 type Health = 'up' | 'refused' | 'hang';
@@ -96,8 +107,8 @@ test.describe('Login connection card', () => {
     await expect(statusText(page)).toHaveText('Server reachable');
     await expect(cell(page, 'Server')).toHaveText(new URL(page.url()).host);
     await expect(cell(page, 'Tenant ID')).toHaveText('synthetic-card');
-    await expect(cell(page, 'Apache Fineract')).toHaveText('1.17.0-SNAPSHOT');
-    await expect(cell(page, 'Mifos® WebApp')).not.toHaveText('');
+    await expect(cell(page, VERSION_LABELS['Apache Fineract'])).toHaveText('1.17.0-SNAPSHOT');
+    await expect(cell(page, VERSION_LABELS['Mifos WebApp'])).not.toHaveText('');
   });
 
   test('shows a refused connection as unreachable, with no Fineract version', async ({ page }) => {
@@ -106,7 +117,7 @@ test.describe('Login connection card', () => {
 
     await expect(card(page)).toHaveAttribute('data-state', 'offline');
     await expect(statusText(page)).toHaveText('Server unreachable');
-    await expect(cell(page, 'Apache Fineract')).toHaveText('—');
+    await expect(cell(page, VERSION_LABELS['Apache Fineract'])).toHaveText('—');
     await page.waitForLoadState('networkidle');
     // The check bypasses the interceptors and the version is only asked for once the server
     // answers, so nothing raises an error alert.

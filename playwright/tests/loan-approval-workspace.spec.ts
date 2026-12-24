@@ -482,9 +482,17 @@ for (const width of [
     const primary = await page
       .getByRole('button', { name: 'Review selection', exact: true })
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    const channels = primary.match(/\d+/g)!.map(Number);
-    expect(channels[2]).toBeGreaterThan(channels[0]);
-    expect(channels[1]).toBeGreaterThan(channels[0]);
+    // The primary action is filled with the theme's primary colour. It is resolved in
+    // the page rather than pinned to a hue, so a white-labelled build passes too (the
+    // Spade build is purple, where Mifos is blue).
+    const themePrimary = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.backgroundColor = 'var(--md-sys-color-primary)';
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    });
+    expect(primary).toBe(themePrimary);
     const lightSurface = await app
       .locator('.summary')
       .first()

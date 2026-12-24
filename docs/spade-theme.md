@@ -10,17 +10,17 @@ contrast measurements behind every colour.
 
 ## Where it lives
 
-| File                                                                                                                | Role                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/theme/_spade.scss`                                                                                             | The Spade layer: tokens, bridges to the upstream token systems, Angular Material overrides, global polish. Loaded last from `src/main.scss`.                           |
-| `src/app/shared/theme-picker/theme.model.ts`                                                                        | Brand presets. `spade` is the default; tenants can still pick another preset or a custom colour.                                                                       |
-| `src/theme/_material-palette.scss`                                                                                  | Material palettes. Dark mode uses each brand's light tone (see below).                                                                                                 |
-| `src/app/shared/theme-toggle/`                                                                                      | The System / Light / Dark menu (`theme-toggle.component.*`), the mode type (`theme-mode.ts`) and `ThemingService`.                                                     |
-| `src/index.html`                                                                                                    | The no-flash script and the Geist font links.                                                                                                                          |
-| `src/theme/_dark_content.scss`, `src/app/loans/loans.component.scss`, `src/assets/styles/_entity-list.scss`         | Upstream files whose hard-coded dark greys, link blue and token values were pointed at the Spade tokens.                                                               |
-| 17 screen stylesheets (journal entries, loan tabs, client general tab, run report, entity header, status rows, ...) | Their per-screen copies of upstream's redesign palette (`--je-*`, `--ch-*`, ...) were re-pointed at the Spade tokens; see [Per-screen palettes](#per-screen-palettes). |
-| Loan and savings account dashboards, global dashboard (`dashboard-engine`)                                          | Migrated by hand: literals in rules became `var(--spade-*, <old literal>)`.                                                                                            |
-| `src/app/shared/theme-toggle/theme-colors.ts`                                                                       | `chartThemeColors()` and `withAlpha()`: the Spade colours for Chart.js, read from `<body>` when a chart is built. See [Charts](#charts).                               |
+| File                                                                                                                | Role                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/theme/_spade.scss`                                                                                             | The Spade layer: tokens, bridges to the upstream token systems, Angular Material overrides, global polish. Loaded last from `src/main.scss`.                                                           |
+| `src/app/shared/theme-picker/theme.model.ts`                                                                        | Brand presets. `spade` is the default; tenants can still pick another preset or a custom colour.                                                                                                       |
+| `src/theme/_material-palette.scss`                                                                                  | Material palettes. Dark mode uses each brand's light tone (see below).                                                                                                                                 |
+| `src/app/shared/theme-toggle/`                                                                                      | The toolbar and login toggle (`theme-toggle.component.*`, upstream's template kept), the mode type (`theme-mode.ts`) and `ThemingService`. The System / Light / Dark choice is in `src/app/settings/`. |
+| `src/index.html`                                                                                                    | The no-flash script and the Geist font links.                                                                                                                                                          |
+| `src/theme/_dark_content.scss`, `src/app/loans/loans.component.scss`, `src/assets/styles/_entity-list.scss`         | Upstream files whose hard-coded dark greys, link blue and token values were pointed at the Spade tokens.                                                                                               |
+| 17 screen stylesheets (journal entries, loan tabs, client general tab, run report, entity header, status rows, ...) | Their per-screen copies of upstream's redesign palette (`--je-*`, `--ch-*`, ...) were re-pointed at the Spade tokens; see [Per-screen palettes](#per-screen-palettes).                                 |
+| Loan and savings account dashboards, global dashboard (`dashboard-engine`)                                          | Migrated by hand: literals in rules became `var(--spade-*, <old literal>)`.                                                                                                                            |
+| `src/app/shared/theme-toggle/theme-colors.ts`                                                                       | `chartThemeColors()` and `withAlpha()`: the Spade colours for Chart.js, read from `<body>` when a chart is built. See [Charts](#charts).                                                               |
 
 ### Why one layer
 
@@ -60,7 +60,12 @@ not follow; see [Remaining work](#remaining-work).
 
 ## Light, dark and system
 
-The theme menu (toolbar and login page) offers **System**, **Light** and **Dark**.
+Users choose **System**, **Light** or **Dark** in **Settings > Theme and Font**. The
+toolbar and login page keep upstream's one-click toggle: it switches to the other
+theme and records that as Light or Dark. Its template, accessible name ("Switch to
+dark theme" / "Switch to light theme") and single button are upstream's on purpose:
+the upstream Playwright suite turns dark mode on through that button, so changing
+it would break those tests at every sync.
 
 | Mode         | Behaviour                                                                                                                                 |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,7 +89,8 @@ never see the light theme while the bundle loads. The script cannot import
 
 `ThemingService` API:
 
-- `setMode(mode)`: what the menu calls. Persists, publishes on `mode`, applies.
+- `setMode(mode)`: what the toggle and Settings call. Persists, publishes on
+  `mode`, applies.
 - `theme`: the applied class (`light-theme` / `dark-theme`). Charts subscribe to
   re-render.
 - `isDarkMode()`: the applied theme. Use this, not
@@ -95,26 +101,30 @@ never see the light theme while the bundle loads. The script cannot import
 
 ## Palette
 
-| Token                       | Light                             | Dark                              | Use                                      |
-| --------------------------- | --------------------------------- | --------------------------------- | ---------------------------------------- |
-| `--spade-canvas`            | `#f6f6f7`                         | `#0b0b0d`                         | Page behind cards                        |
-| `--spade-surface`           | `#ffffff`                         | `#17171a`                         | Cards, tables, panels                    |
-| `--spade-surface-sunken`    | `#f4f4f5`                         | `#121215`                         | Wells and stripes inside a card          |
-| `--spade-surface-muted`     | `#f4f4f5`                         | `#222226`                         | Inputs, table headers, hover rows        |
-| `--spade-surface-raised`    | `#ffffff`                         | `#1f1f23`                         | Menus, dialogs, popovers                 |
-| `--spade-line`              | `#e4e4e7`                         | `rgb(255 255 255 / 9%)`           | Hairlines, dividers (decorative)         |
-| `--spade-line-strong`       | `#d4d4d8`                         | `rgb(255 255 255 / 16%)`          | Card and button outlines (decorative)    |
-| `--spade-field-border`      | `#8a8a93`                         | `#7a7a84`                         | Input outlines (must reach 3:1)          |
-| `--spade-text-1`            | `#18181b`                         | `#f4f4f5`                         | Primary text                             |
-| `--spade-text-2`            | `#52525b`                         | `#a1a1aa`                         | Secondary text                           |
-| `--spade-text-3`            | `#696972`                         | `#8b8b94`                         | Tertiary text, hints                     |
-| `--spade-brand`             | `--brand-primary-500` (`#6155f5`) | `--brand-primary-100` (`#9d97ff`) | Fills, links, focus rings, active states |
-| `--spade-brand-strong`      | `--brand-primary-700` (`#4035c4`) | `--brand-primary-100`             | Brand text on a brand tint               |
-| `--spade-on-brand`          | `#ffffff`                         | `#18181b`                         | Label text on a brand fill               |
-| `--spade-success` / `-soft` | `#047857` / `#ecfdf5`             | `#6ee7b7` / 14% tint              | Status                                   |
-| `--spade-warning` / `-soft` | `#b45309` / `#fffbeb`             | `#fcd34d` / 14% tint              | Status                                   |
-| `--spade-danger` / `-soft`  | `#b91c1c` / `#fef2f2`             | `#fca5a5` / 14% tint              | Status                                   |
-| `--spade-info` / `-soft`    | `#0369a1` / `#f0f9ff`             | `#7dd3fc` / 14% tint              | Status, `.alert`                         |
+| Token                       | Light                             | Dark                              | Use                                                           |
+| --------------------------- | --------------------------------- | --------------------------------- | ------------------------------------------------------------- |
+| `--spade-canvas`            | `#f6f6f7`                         | `#0b0b0d`                         | Page behind cards                                             |
+| `--spade-surface`           | `#ffffff`                         | `#17171a`                         | Cards, tables, panels                                         |
+| `--spade-surface-sunken`    | `#f4f4f5`                         | `#121215`                         | Wells and stripes inside a card                               |
+| `--spade-surface-muted`     | `#f4f4f5`                         | `#222226`                         | Inputs, table headers, hover rows                             |
+| `--spade-surface-raised`    | `#ffffff`                         | `#1f1f23`                         | Menus, dialogs, popovers                                      |
+| `--spade-line`              | `#e4e4e7`                         | `rgb(255 255 255 / 9%)`           | Hairlines, dividers (decorative)                              |
+| `--spade-line-strong`       | `#d4d4d8`                         | `rgb(255 255 255 / 16%)`          | Card and button outlines (decorative)                         |
+| `--spade-field-border`      | `#8a8a93`                         | `#7a7a84`                         | Input outlines (must reach 3:1)                               |
+| `--spade-text-1`            | `#18181b`                         | `#f4f4f5`                         | Primary text                                                  |
+| `--spade-text-2`            | `#52525b`                         | `#a1a1aa`                         | Secondary text                                                |
+| `--spade-text-3`            | `#696972`                         | `#8b8b94`                         | Tertiary text, hints                                          |
+| `--spade-brand`             | `--brand-primary-500` (`#6155f5`) | `--brand-primary-100` (`#9d97ff`) | Fills, links, focus rings, active states                      |
+| `--spade-brand-strong`      | `--brand-primary-700` (`#4035c4`) | `--brand-primary-100`             | Brand text on a brand tint                                    |
+| `--spade-brand-deep`        | brand-700 at 65% (`#2a227f`)      | the same                          | Fills under white text; text on the light accent in dark mode |
+| `--spade-on-brand`          | `#ffffff`                         | `#18181b`                         | Label text on a brand fill                                    |
+| `--spade-success` / `-soft` | `#047857` / `#ecfdf5`             | `#6ee7b7` / `#162e28`             | Status                                                        |
+| `--spade-warning` / `-soft` | `#b45309` / `#fffbeb`             | `#fcd34d` / `#362a18`             | Status                                                        |
+| `--spade-danger` / `-soft`  | `#b91c1c` / `#fef2f2`             | `#fca5a5` / `#351d20`             | Status                                                        |
+| `--spade-info` / `-soft`    | `#0369a1` / `#f0f9ff`             | `#7dd3fc` / `#162b37`             | Status, `.alert`                                              |
+
+The dark soft tints are opaque: 14% of the status hue over the surface,
+precomputed, so they do not change with what sits behind them.
 
 Shapes: fields 8px, cards 14px, dialogs 20px, buttons and chips pills, small
 badges 6px. Type: Geist (`--spade-font-sans`), Geist Mono for figures.
@@ -132,8 +142,8 @@ hard-codes white text and a bright bar glares at night.
 savings, share and deposit views is brand-500 under white text in light mode. In
 dark mode the primary role is the light tone, which made a glaring slab and, on
 savings, shares and deposits (white text hard-coded upstream), about 2.3:1. Dark
-mode paints these headers `--spade-brand-deep` (brand-700) under white text
-instead: 8.32:1 for Spade and at least 7.52:1 for every preset. Two upstream header
+mode paints these headers `--spade-brand-deep` under white text instead: 12.09:1
+for Spade and at least 11.99:1 for every preset. Two upstream header
 systems exist (`<mifosx-account-header>` and `.account-card .header`); both are
 handled in section 5 of `_spade.scss`.
 
@@ -157,30 +167,31 @@ and 3:1 for UI component boundaries and focus indicators (1.4.11). Measured with
 the WCAG 2.x relative-luminance formula, with tints computed as the browser's
 sRGB `color-mix()`.
 
-| Pair                                       | Light                  | Dark                                   | Needs | Status |
-| ------------------------------------------ | ---------------------- | -------------------------------------- | ----- | ------ |
-| text-1 on canvas                           | 16.40                  | 17.89                                  | 4.5   | Pass   |
-| text-1 on surface                          | 17.72                  | 16.28                                  | 4.5   | Pass   |
-| text-1 on raised                           | 17.72                  | 14.94                                  | 4.5   | Pass   |
-| text-2 on surface-muted                    | 7.03                   | 6.18                                   | 4.5   | Pass   |
-| text-2 on surface-sunken                   | 7.03                   | 7.30                                   | 4.5   | Pass   |
-| text-3 on surface-muted                    | 4.94                   | 4.69                                   | 4.5   | Pass   |
-| text-3 on canvas / sunken                  | 5.03                   | 5.54                                   | 4.5   | Pass   |
-| field-border on surface-muted              | 3.11                   | 3.73                                   | 3.0   | Pass   |
-| field-border on surface                    | 3.42                   | 4.21                                   | 3.0   | Pass   |
-| brand (text, link, focus ring) on surface  | 5.09                   | 7.07                                   | 4.5   | Pass   |
-| brand on canvas                            | 4.71                   | 7.78                                   | 4.5   | Pass   |
-| brand on surface-muted                     | 4.63                   | 6.27                                   | 4.5   | Pass   |
-| on-brand label on brand fill               | 5.09                   | 7.01                                   | 4.5   | Pass   |
-| brand-strong on strong brand tint          | 6.86                   | 5.09                                   | 4.5   | Pass   |
-| white on deep brand (`--ds-blue-900`)      | 8.32                   | 8.32                                   | 4.5   | Pass   |
-| white on account header                    | 5.09 (brand-500)       | 8.32 (brand-700; presets 7.52 or more) | 4.5   | Pass   |
-| white on dark-mode list button (`#6155f5`) | n/a                    | 5.09                                   | 4.5   | Pass   |
-| toolbar text on toolbar                    | 5.09 (white on purple) | 17.89                                  | 4.5   | Pass   |
-| success on its soft tint / surface         | 5.21                   | 11.74                                  | 4.5   | Pass   |
-| warning on its soft tint / surface         | 4.84                   | 12.41                                  | 4.5   | Pass   |
-| danger on its soft tint / surface          | 5.91                   | 9.43                                   | 4.5   | Pass   |
-| info on its soft tint / surface            | 5.57                   | 10.73                                  | 4.5   | Pass   |
+| Pair                                       | Light                  | Dark                                | Needs | Status |
+| ------------------------------------------ | ---------------------- | ----------------------------------- | ----- | ------ |
+| text-1 on canvas                           | 16.40                  | 17.89                               | 4.5   | Pass   |
+| text-1 on surface                          | 17.72                  | 16.28                               | 4.5   | Pass   |
+| text-1 on raised                           | 17.72                  | 14.94                               | 4.5   | Pass   |
+| text-2 on surface-muted                    | 7.03                   | 6.18                                | 4.5   | Pass   |
+| text-2 on surface-sunken                   | 7.03                   | 7.30                                | 4.5   | Pass   |
+| text-3 on surface-muted                    | 4.94                   | 4.69                                | 4.5   | Pass   |
+| text-3 on canvas / sunken                  | 5.03                   | 5.54                                | 4.5   | Pass   |
+| field-border on surface-muted              | 3.11                   | 3.73                                | 3.0   | Pass   |
+| field-border on surface                    | 3.42                   | 4.21                                | 3.0   | Pass   |
+| brand (text, link, focus ring) on surface  | 5.09                   | 7.07                                | 4.5   | Pass   |
+| brand on canvas                            | 4.71                   | 7.78                                | 4.5   | Pass   |
+| brand on surface-muted                     | 4.63                   | 6.27                                | 4.5   | Pass   |
+| on-brand label on brand fill               | 5.09                   | 7.01                                | 4.5   | Pass   |
+| brand-strong on strong brand tint          | 6.86                   | 5.09                                | 4.5   | Pass   |
+| white on deep brand (`--ds-blue-900`)      | 12.09                  | 12.09                               | 4.5   | Pass   |
+| deep brand on light brand accent           | n/a                    | 5.08 (presets 5.05 or more)         | 4.5   | Pass   |
+| white on account header                    | 5.09 (brand-500)       | 12.09 (deep; presets 11.99 or more) | 4.5   | Pass   |
+| white on dark-mode list button (`#6155f5`) | n/a                    | 5.09                                | 4.5   | Pass   |
+| toolbar text on toolbar                    | 5.09 (white on purple) | 17.89                               | 4.5   | Pass   |
+| success on its soft tint                   | 5.21                   | 9.47                                | 4.5   | Pass   |
+| warning on its soft tint                   | 4.84                   | 9.70                                | 4.5   | Pass   |
+| danger on its soft tint                    | 5.91                   | 8.21                                | 4.5   | Pass   |
+| info on its soft tint                      | 5.57                   | 8.78                                | 4.5   | Pass   |
 
 Rejected while designing (why the values above differ from the portal's):
 
@@ -237,6 +248,27 @@ palette.
   for an outlined button. It uses the brand fill and on-brand text now.
 - The client signature chip under the photo kept the light brand tone in dark
   mode, under white text; it follows the deep header fill now.
+
+## Keeping upstream's Playwright suite green
+
+Upstream's end-to-end tests run on every PR and some of them check colours. When a
+test pinned an upstream palette value, it was changed to resolve the token in the
+page and compare with that, so it passes for any brand: the loan approval primary
+button (`--md-sys-color-primary`), the teller header (`--ds-blue-900`) and the
+investment result figure (`--ds-surface-alt`). Tests that read Spade-branded text
+read the label from the served catalogue (the login connection card), and tests
+that wait for a translation file match its path, because Spade adds a
+cache-busting `?v=` query.
+
+The theme itself was adjusted where the suite measures computed colours:
+
+- The dark soft status tints are opaque, because a contrast check reads
+  `getComputedStyle()` and cannot see through alpha.
+- `--spade-brand-deep` is dark enough to serve as text on the light brand accent,
+  as upstream's navy `--ds-blue-900` does on teller buttons and step icons.
+
+To run the mocked suite locally: `npm run build`, then
+`E2E_SUITE=mocked npx playwright test --project=mocked`.
 
 ## Remaining work
 

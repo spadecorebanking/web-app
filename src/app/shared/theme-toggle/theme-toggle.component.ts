@@ -8,30 +8,24 @@
 
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatIconButton } from '@angular/material/button';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { MatTooltip } from '@angular/material/tooltip';
-import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
-import { M3IconComponent } from '../m3-ui/m3-icon/m3-icon.component';
-import { ThemeMode } from './theme-mode';
 import { ThemingService } from './theming.service';
-
-/** One entry of the theme menu. */
-export interface ThemeModeOption {
-  mode: ThemeMode;
-  /** Material Symbols name, also shown on the trigger while the mode is active. */
-  icon: string;
-  /** Translation key of the visible label. */
-  label: string;
-}
+import { MatIconButton } from '@angular/material/button';
+import { MatTooltip } from '@angular/material/tooltip';
+import { M3IconComponent } from '../m3-ui/m3-icon/m3-icon.component';
+import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 
 /**
- * Theme menu in the toolbar and on the login page: System, Light or Dark.
+ * Light/dark toggle in the toolbar and on the login page.
  *
- * The trigger shows the icon of the active mode (not of the applied theme), so a
- * user in System mode can tell the app is following the OS. The menu items are
- * `menuitemradio`s with `aria-checked`, which is how screen readers announce a
- * one-of-three choice inside a menu.
+ * Spade keeps upstream's template and contract unchanged: one button that flips
+ * the theme, named "Switch to dark theme" or "Switch to light theme". The
+ * upstream Playwright suite drives dark mode through that button, so the fork
+ * keeps passing it after every sync.
+ *
+ * Spade adds theme modes (src/app/shared/theme-toggle/theme-mode.ts): a click
+ * records an explicit Light or Dark choice, and the button reflects the theme
+ * actually applied, which in System mode follows the OS. Returning to System is
+ * done in Settings > Theme and Font. See docs/spade-theme.md.
  */
 @Component({
   selector: 'mifosx-theme-toggle',
@@ -40,9 +34,6 @@ export interface ThemeModeOption {
   imports: [
     ...STANDALONE_SHARED_IMPORTS,
     MatIconButton,
-    MatMenu,
-    MatMenuItem,
-    MatMenuTrigger,
     MatTooltip,
     M3IconComponent
   ],
@@ -51,40 +42,34 @@ export interface ThemeModeOption {
 export class ThemeToggleComponent implements OnInit {
   private themingService = inject(ThemingService);
   private destroyRef = inject(DestroyRef);
-  private changeDetector = inject(ChangeDetectorRef);
+  private changeDetectorRef = inject(ChangeDetectorRef);
 
-  /** Menu entries, in the order of `THEME_MODES`. */
-  readonly options: readonly ThemeModeOption[] = [
-    { mode: 'system', icon: 'brightness_auto', label: 'labels.inputs.System' },
-    { mode: 'light', icon: 'light_mode', label: 'labels.inputs.Light' },
-    { mode: 'dark', icon: 'dark_mode', label: 'labels.inputs.Dark' }
-  ];
+  /** Whether the dark theme is applied right now, whatever the mode. */
+  darkModeOn: boolean;
 
-  /** The mode currently picked. */
-  mode: ThemeMode = 'system';
-
-  /** The entry for the current mode, which drives the trigger's icon and name. */
-  get current(): ThemeModeOption {
-    return this.options.find((option) => option.mode === this.mode) ?? this.options[0];
+  /** Translation key describing the theme the toggle will switch to. */
+  get themeToggleLabel(): string {
+    return this.darkModeOn ? 'tooltips.Switch to light theme' : 'tooltips.Switch to dark theme';
   }
 
   /**
-   * Tracks the picked mode, which can also change from another instance of this
-   * menu (toolbar and login page) or from start-up resolution.
+   * Follows the applied theme. It can change without a click: in System mode when
+   * the OS switches, from the other toggle instance (toolbar and login page), or
+   * from the Settings page.
    */
   ngOnInit(): void {
-    this.themingService.mode.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((mode) => {
-      this.mode = mode;
-      this.changeDetector.markForCheck();
+    this.darkModeOn = this.themingService.isDarkMode();
+    this.themingService.theme.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((theme) => {
+      this.darkModeOn = theme === 'dark-theme';
+      this.changeDetectorRef.markForCheck();
     });
   }
 
   /**
-   * Applies and persists the picked mode.
-   *
-   * @param mode The mode of the menu item the user chose.
+   * Switches to the other theme and records it as the user's explicit choice, so
+   * it no longer follows the OS.
    */
-  select(mode: ThemeMode): void {
-    this.themingService.setMode(mode);
+  toggleTheme() {
+    this.themingService.setMode(this.darkModeOn ? 'light' : 'dark');
   }
 }

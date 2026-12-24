@@ -207,7 +207,10 @@ test.describe('Empty loan documents', () => {
   test.use({ emptyCollection: true });
 
   test('renders the served Mexican Spanish catalog and centers the empty grid and list', async ({ page }, testInfo) => {
-    const catalogResponse = page.waitForResponse('**/assets/translations/es-MX.json');
+    // Matched on the path: a build may add a cache-busting query (Spade: `es-MX.json?v=<build>`).
+    const catalogResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/assets/translations/es-MX.json')
+    );
     await selectLanguage(page, 'Español (Spanish)');
     const response = await catalogResponse;
     expect(response.ok()).toBe(true);
