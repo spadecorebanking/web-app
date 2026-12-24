@@ -7,6 +7,7 @@
  */
 
 @use '@angular/material' as mat;
+@use 'sass:string';
 
 // Custom material palette
 @use 'material-palette' as *;
@@ -21,8 +22,10 @@
 
 @include mat.all-component-typographies();
 
+// Geist is the Spade typeface (see src/theme/_spade.scss, which uses the same
+// stack for everything Material does not set). Roboto stays as the fallback.
 $mifosx-typography-level: mat.m2-define-typography-level(
-  $font-family: Roboto,
+  $font-family: string.unquote('Geist, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif'),
   $font-weight: 400,
   $font-size: 14px,
   $line-height: 1.5,

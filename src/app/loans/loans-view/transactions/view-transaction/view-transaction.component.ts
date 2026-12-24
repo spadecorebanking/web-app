@@ -7,7 +7,7 @@
  */
 
 /** Angular Imports */
-import { ChangeDetectionStrategy, Component, OnInit, inject, DestroyRef } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 
@@ -58,6 +58,7 @@ import {
   canAdjustWorkingCapitalTransaction,
   canAdjustWorkingCapitalTransactionByDelta,
   canReverseLoanTransaction,
+  isAccountTransferTransaction,
   loanAllowsReversal,
   WORKING_CAPITAL_ADJUST_BY_DELTA_PERMISSION
 } from '../../loan-transaction-adjust.helper';
@@ -74,7 +75,6 @@ const DEFAULT_UNDO_PERMISSION = 'ADJUST_LOAN';
 
 /**
  * View Transaction Component.
- * TODO: Add support for account transfers.
  */
 @Component({
   selector: 'mifosx-view-transaction',
@@ -111,6 +111,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
   private organizationService = inject(OrganizationService);
   private alertService = inject(AlertService);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
   /** Transaction data. */
   transactionData: any;
@@ -152,6 +153,12 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
   /** What is left of the discount pool; an exhausted one leaves nothing to adjust. */
   private remainingDiscount = 0;
   existTransactionRelations = false;
+  /**
+   * True when the transaction is one side of an account transfer. The backend
+   * rejects adjusting, undoing or charging it back on its own, so the page links
+   * to the transfer, where the whole transfer is undone, instead.
+   */
+  isAccountTransfer = false;
   loanScheduleType: { code?: string } | null = null;
 
   paymentTypeOptions: {}[] = [];
@@ -164,8 +171,6 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
   ];
   isFullRelated = false;
   amountRelationsAllowed = 0;
-
-  clientId: number;
 
   /**
    * Retrieves the Transaction data from `resolve`.
@@ -190,6 +195,13 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
       });
     this.route.data.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((data: { loansAccountTransaction: any }) => {
       this.transactionData = data.loansAccountTransaction;
+      // Reset linked-transaction state before applying the next transaction: navigating
+      // between :id values reuses this OnPush component, so stale RELATED rows otherwise linger.
+      this.transactionRelations.data = [];
+      this.existTransactionRelations = false;
+      this.isAccountTransfer = false;
+      this.isFullRelated = false;
+      this.amountRelationsAllowed = 0;
       if (this.loanProductService.isWorkingCapital) {
         this.transactionData.date = this.transactionData.transactionDate;
       }
@@ -200,6 +212,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
         this.allowUndo = false;
         this.allowChargeback = false;
         this.allowDiscountFeeAdjustment = false;
+        this.cdr.markForCheck();
         return;
       }
       const alreadyReversed = this.transactionData.manuallyReversed || this.transactionData.reversed;
@@ -258,10 +271,17 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
       if (this.isWorkingCapital) {
         this.allowChargeback = false;
       }
+      this.isAccountTransfer = isAccountTransferTransaction(this.transactionData);
+      if (this.isAccountTransfer) {
+        this.allowEdition = false;
+        this.allowAdjustByDelta = false;
+        this.allowUndo = false;
+        this.allowChargeback = false;
+      }
       this.refreshDiscountFeeAdjustment();
+      this.cdr.markForCheck();
     });
-    this.clientId = this.route.snapshot.params['clientId'];
-    this.loanId = this.route.snapshot.params['loanId'];
+    this.loanId = this.route.snapshot.params['loanId'] || this.route.parent?.snapshot.params['loanId'] || this.loanId;
   }
 
   ngOnInit(): void {
@@ -321,7 +341,9 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
     }
     return !(
       transactionType.interestRefund ||
+      transactionType.feeRefund ||
       transactionType.id === 44 ||
+      transactionType.id === 49 ||
       (isWorkingCapital && transactionType.disbursement)
     );
   }
@@ -373,7 +395,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
 
           this.loansService
             .loanActionButtons(accountId, 'undoContractTermination', payload)
-            .subscribe(() => this.navigateToTransactionList());
+            .subscribe((commandResponse: unknown) => this.navigateToTransactionList(commandResponse));
         });
     } else if (this.isWorkingCapitalChargeOff) {
       this.undoWorkingCapitalChargeOff(accountId);
@@ -411,7 +433,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
           const undoRequest = this.loanProductService.isWorkingCapital
             ? this.loansService.applyWorkingCapitalLoanActionCommand(accountId, data, command, transactionId)
             : this.loansService.executeLoansAccountTransactionsCommand(accountId, command, data, transactionId);
-          undoRequest.subscribe(() => this.navigateToTransactionList());
+          undoRequest.subscribe((commandResponse: unknown) => this.navigateToTransactionList(commandResponse));
         }
       });
     }
@@ -462,7 +484,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
         appendReversalFields(payload, response.data.value);
         this.loansService
           .executeLoansAccountTransactionsCommand(accountId, 'adjust', payload, this.transactionData.id)
-          .subscribe(() => this.navigateToTransactionList());
+          .subscribe((commandResponse: unknown) => this.navigateToTransactionList(commandResponse));
       });
   }
 
@@ -491,12 +513,17 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
         }
         this.loansService
           .executeLoansAccountTransactionsCommand(accountId, 'undo-charge-off', {})
-          .subscribe(() => this.navigateToTransactionList());
+          .subscribe((commandResponse: unknown) => this.navigateToTransactionList(commandResponse));
       });
   }
 
-  /** Returns to the transaction list so every resolver refetches the rewritten loan data. */
-  private navigateToTransactionList(): void {
+  /**
+   * Returns to the transaction list so every resolver refetches the rewritten loan data.
+   * When maker-checker held the command, says so first: the list still shows the transaction unchanged.
+   * @param commandResponse Response body of the submitted command.
+   */
+  private navigateToTransactionList(commandResponse?: unknown): void {
+    this.pendingApproval.handle(commandResponse);
     this.router.navigate(['../'], {
       queryParams: {
         productType: this.loanProductService.productType.value
@@ -526,7 +553,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
         // The undo charge-off command targets the loan, not a single transaction.
         this.loansService
           .applyWorkingCapitalLoanActionCommand(accountId, payload, 'undoChargeOff')
-          .subscribe(() => this.navigateToTransactionList());
+          .subscribe((commandResponse: unknown) => this.navigateToTransactionList(commandResponse));
       });
   }
 
@@ -570,14 +597,7 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
           };
           this.loansService
             .executeLoansAccountTransactionsCommand(accountId, 'chargeback', payload, this.transactionData.id)
-            .subscribe(() => {
-              this.router.navigate(['../'], {
-                queryParams: {
-                  productType: this.loanProductService.productType.value
-                },
-                relativeTo: this.route
-              });
-            });
+            .subscribe((commandResponse: unknown) => this.navigateToTransactionList(commandResponse));
         } else {
           this.alertService.alert({
             type: 'BusinessRule',
@@ -589,10 +609,6 @@ export class ViewTransactionComponent extends LoanAccountActionsBaseComponent im
         }
       }
     });
-  }
-
-  loanTransactionRelatedLink(transactionId: number) {
-    return `/#/clients/${this.clientId}/loans-accounts/${this.loanId}/transactions/${transactionId}`;
   }
 
   loanTransactionColor(): string {

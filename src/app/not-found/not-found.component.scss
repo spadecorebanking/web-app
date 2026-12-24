@@ -15,11 +15,14 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  background: $accent;
-  color: $white;
+  // Spade: the page canvas with a brand-coloured title, instead of a full-bleed
+  // Mifos blue; reads in both themes. Fallbacks are the previous look.
+  background: var(--spade-canvas, $accent);
+  color: var(--spade-text-1, $white);
 }
 
 #title {
   font-size: 160px;
   font-weight: bolder;
+  color: var(--spade-brand, inherit);
 }

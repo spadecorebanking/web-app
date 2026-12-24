@@ -41,10 +41,14 @@
         </div>
       }
 
-      <mat-autocomplete #activitySearch="matAutocomplete">
+      <mat-autocomplete
+        #activitySearch="matAutocomplete"
+        [displayWith]="displayActivity"
+        (optionSelected)="openActivity($event.option.value)"
+      >
         @for (activity of filteredActivities | async; track activity) {
-          <mat-option [routerLink]="activity.path">
-            <span>{{ activity.activity | translate }}</span>
+          <mat-option [value]="activity">
+            <span>{{ activityLabel(activity) }}</span>
           </mat-option>
         }
       </mat-autocomplete>

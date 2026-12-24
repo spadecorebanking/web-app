@@ -8,8 +8,15 @@
 
 /** Angular Imports */
 import { Injectable, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { AlertService } from 'app/core/alert/alert.service';
 import { Dates } from 'app/core/utils/dates';
+import {
+  isThemeMode,
+  LEGACY_THEME_DARK_STORAGE_KEY,
+  THEME_MODE_STORAGE_KEY,
+  ThemeMode
+} from 'app/shared/theme-toggle/theme-mode';
 
 /** Environment Imports */
 import { environment } from '../../environments/environment';
@@ -24,6 +31,9 @@ export class SettingsService {
   private alertService = inject(AlertService);
   private dateUtils = inject(Dates);
 
+  private readonly apiScopeChanged = new Subject<void>();
+  readonly apiScopeChanged$ = this.apiScopeChanged.asObservable();
+
   public static businessDateFormat = 'yyyy-MM-dd';
   public static businessDateConfigName = 'enable-business-date';
   public static businessDateType = 'BUSINESS_DATE';
@@ -33,6 +43,21 @@ export class SettingsService {
 
   /** Reactive backing for the business date so signal consumers recompute when it changes. */
   private readonly businessDateValue = signal<string | null>(localStorage.getItem('mifosXServerDate'));
+
+  /** Reactive backing for the business date configuration, so signal consumers recompute when it is toggled. */
+  private readonly businessDateEnabledValue = signal<string | null>(
+    localStorage.getItem('mifosXServerBusinessDateEnabled')
+  );
+
+  constructor() {
+    // Another tab changed the configuration (or cleared the storage): the storage event only reaches the other tabs,
+    // so refresh the signal from localStorage there. Same-tab changes go through setBusinessDateConfig().
+    window.addEventListener('storage', (event: StorageEvent) => {
+      if (event.key === 'mifosXServerBusinessDateEnabled' || event.key === null) {
+        this.businessDateEnabledValue.set(localStorage.getItem('mifosXServerBusinessDateEnabled'));
+      }
+    });
+  }
 
   /**
    * Sets date format setting throughout the app.
@@ -76,6 +101,7 @@ export class SettingsService {
    */
   setServer(url: string) {
     localStorage.setItem('mifosXServerURL', url);
+    this.apiScopeChanged.next();
   }
 
   /**
@@ -111,6 +137,7 @@ export class SettingsService {
    */
   setTenantIdentifier(tenantIdentifier: string) {
     localStorage.setItem('mifosXTenantIdentifier', tenantIdentifier);
+    this.apiScopeChanged.next();
   }
 
   /**
@@ -128,6 +155,7 @@ export class SettingsService {
    */
   setBusinessDateConfig(enabled: string) {
     localStorage.setItem('mifosXServerBusinessDateEnabled', enabled);
+    this.businessDateEnabledValue.set(enabled);
   }
 
   /**
@@ -198,21 +226,26 @@ export class SettingsService {
   /**
    * Returns list of default server
    */
-  get servers() {
-    return JSON.parse(localStorage.getItem('mifosXServers'));
+  get servers(): string[] {
+    const servers = localStorage.getItem('mifosXServers');
+    try {
+      return servers ? JSON.parse(servers) : [];
+    } catch {
+      return [];
+    }
   }
 
   /**
    * Returns server setting
    */
-  get server() {
+  get server(): string {
     if (localStorage.getItem('mifosXServerURL')) {
       return localStorage.getItem('mifosXServerURL');
     }
     if (environment.baseApiUrl && environment.baseApiUrl !== '') {
       return environment.baseApiUrl;
     } else {
-      return this.servers()[0];
+      return this.servers[0] || '';
     }
   }
 
@@ -238,20 +271,29 @@ export class SettingsService {
   }
 
   /**
-   * Returns current Business date server
+   * Returns the business date when the business date configuration is enabled, otherwise today.
+   * The stored date is only refreshed while the configuration is enabled, so with it disabled the
+   * stored value is the day the application started; an unreadable stored value also falls back to today.
    */
   get businessDate(): Date {
-    return this.dateUtils.convertToDate(
-      this.businessDateValue() ?? localStorage.getItem('mifosXServerDate'),
-      SettingsService.businessDateFormat
-    );
+    // Read both signals on every path so computed consumers keep tracking the date and the configuration.
+    const storedDate = this.businessDateValue() ?? localStorage.getItem('mifosXServerDate');
+    if (`${this.businessDateConfig}` === 'true') {
+      const businessDate = this.dateUtils.convertToDate(storedDate, SettingsService.businessDateFormat);
+      if (Number.isFinite(businessDate?.getTime())) {
+        return businessDate;
+      }
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
   }
 
   /**
    * Returns current Business date Config if it's enabled
    */
   get businessDateConfig(): any {
-    return localStorage.getItem('mifosXServerBusinessDateEnabled');
+    return this.businessDateEnabledValue() ?? localStorage.getItem('mifosXServerBusinessDateEnabled');
   }
 
   /**
@@ -300,12 +342,15 @@ export class SettingsService {
   /**
    * Validate If the enable_business_date configuration is enabled or disabled.
    */
-  validateBusinessDateStatus(configurations: any) {
-    configurations.some((config: any) => {
-      if (config.name === SettingsService.businessDateConfigName) {
-        return config.enabled;
-      }
-    });
+  validateBusinessDateStatus(configurations: any[]): boolean {
+    return (
+      configurations?.some((config: any) => {
+        if (config.name === SettingsService.businessDateConfigName) {
+          return config.enabled;
+        }
+        return false;
+      }) ?? false
+    );
   }
 
   /**
@@ -325,11 +370,72 @@ export class SettingsService {
     });
   }
 
-  setThemeDarkEnabled(enabled: boolean) {
-    localStorage.setItem('mifosXThemeDarkEnabled', JSON.stringify(enabled));
+  /**
+   * Stores the appearance mode the user picked from the theme menu.
+   *
+   * The legacy boolean is written alongside it, true only for an explicit Dark
+   * choice, so an older build served from the same origin (during a rolling
+   * deploy, or a cached service worker) still shows what the user picked.
+   *
+   * @param mode System, Light or Dark.
+   */
+  setThemeMode(mode: ThemeMode) {
+    localStorage.setItem(THEME_MODE_STORAGE_KEY, JSON.stringify(mode));
+    localStorage.setItem(LEGACY_THEME_DARK_STORAGE_KEY, JSON.stringify(mode === 'dark'));
   }
 
+  /**
+   * The appearance mode the user picked, or `system` if they never picked one.
+   *
+   * Before the System option existed the app stored only a boolean, and wrote it
+   * only when the user pressed the toggle. So a stored `true` or `false` is an
+   * explicit choice and migrates to `dark` or `light`, while no value at all
+   * means "never chose" and gets the new default, `system`. Unreadable values
+   * (hand-edited storage) are treated as absent rather than thrown.
+   */
+  get themeMode(): ThemeMode {
+    const stored = SettingsService.readStoredJson(THEME_MODE_STORAGE_KEY);
+    if (isThemeMode(stored)) {
+      return stored;
+    }
+    const legacy = SettingsService.readStoredJson(LEGACY_THEME_DARK_STORAGE_KEY);
+    if (legacy === true) {
+      return 'dark';
+    }
+    if (legacy === false) {
+      return 'light';
+    }
+    return 'system';
+  }
+
+  /**
+   * @deprecated Since the System option, "dark" depends on the OS as well as on
+   * what was stored. Use `ThemingService.isDarkMode()` for the applied theme and
+   * `setThemeMode()` to store a choice. Kept so upstream callers still compile.
+   */
+  setThemeDarkEnabled(enabled: boolean) {
+    this.setThemeMode(enabled ? 'dark' : 'light');
+  }
+
+  /**
+   * @deprecated The stored legacy boolean only, which is false in System mode on
+   * a dark OS. Use `ThemingService.isDarkMode()` for the applied theme.
+   */
   get themeDarkEnabled(): boolean {
-    return JSON.parse(localStorage.getItem('mifosXThemeDarkEnabled'));
+    return SettingsService.readStoredJson(LEGACY_THEME_DARK_STORAGE_KEY) === true;
+  }
+
+  /**
+   * Reads and parses a JSON value from localStorage.
+   *
+   * @param key localStorage key.
+   * @returns The parsed value, or `null` when the key is absent or not valid JSON.
+   */
+  private static readStoredJson(key: string): unknown {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
   }
 }

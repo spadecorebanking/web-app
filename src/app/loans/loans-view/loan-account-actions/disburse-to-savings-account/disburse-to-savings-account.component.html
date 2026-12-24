@@ -7,6 +7,7 @@
 -->
 
 <div class="container mat-elevation-z8">
+  @let showSkipDownPaymentFee = showSkipDownPaymentFee$ | async;
   <mat-card>
     <form [formGroup]="disbursementForm" (ngSubmit)="submit()">
       <mat-card-content>
@@ -45,10 +46,22 @@
             <input matInput [value]="dataObject.availableDisbursementAmountWithOverApplied | formatNumber" readonly />
           </mat-form-field>
 
+          @if (showSkipDownPaymentFee) {
+            <mat-checkbox formControlName="skipDownPaymentFee">
+              {{ 'labels.inputs.Skip Down Payment Fee' | translate }}
+            </mat-checkbox>
+          }
+
           @if (dataObject.fixedEmiAmount) {
             <mat-form-field>
               <mat-label>{{ 'labels.inputs.Fixed EMI amount' | translate }}</mat-label>
-              <input matInput type="number" formControlName="fixedEmiAmount" />
+              <input matInput type="number" required formControlName="fixedEmiAmount" />
+              @if (disbursementForm.get('fixedEmiAmount')?.hasError('required')) {
+                <mat-error>
+                  {{ 'labels.inputs.Fixed EMI amount' | translate }} {{ 'labels.commons.is' | translate }}
+                  <strong>{{ 'labels.commons.required' | translate }}</strong>
+                </mat-error>
+              }
             </mat-form-field>
           }
 
@@ -65,7 +78,7 @@
           <button
             mat-raised-button
             color="primary"
-            [disabled]="!disbursementForm.valid || isSubmitting"
+            [disabled]="!disbursementForm.valid || isSubmitting || showSkipDownPaymentFee === null"
             *mifosxHasPermission="'DISBURSETOSAVINGS_LOAN'"
           >
             {{ 'labels.buttons.Submit' | translate }}

@@ -11,6 +11,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
+import { HANDLE_HTTP_ERROR_LOCALLY } from 'app/core/http/error-handler.interceptor';
 import { AccountTransfersService } from './account-transfers.service';
 import { PLACEHOLDER_INTERBANK_BANKS } from './interbank-banks';
 
@@ -59,5 +60,21 @@ describe('AccountTransfersService', () => {
     // Each call gets its own array, so a caller cannot change the shared placeholder list.
     banks.push({ id: 'x', name: 'Changed' });
     expect(PLACEHOLDER_INTERBANK_BANKS).toHaveLength(3);
+  });
+
+  it('reads a transfer with the global error alert by default', () => {
+    service.getViewAccountTransferDetails(4).subscribe();
+
+    const req = httpMock.expectOne('/accounttransfers/4');
+    expect(req.request.context.get(HANDLE_HTTP_ERROR_LOCALLY)).toBe(false);
+    req.flush({});
+  });
+
+  it('reads a transfer without the global error alert when asked to handle errors locally', () => {
+    service.getViewAccountTransferDetails(4, true).subscribe();
+
+    const req = httpMock.expectOne('/accounttransfers/4');
+    expect(req.request.context.get(HANDLE_HTTP_ERROR_LOCALLY)).toBe(true);
+    req.flush({});
   });
 });

@@ -25,6 +25,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { Chart, registerables } from 'chart.js';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 import { ThemingService } from 'app/shared/theme-toggle/theming.service';
+import { chartThemeColors, withAlpha } from 'app/shared/theme-toggle/theme-colors';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 
 Chart.register(...registerables);
@@ -136,7 +137,8 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
 
     const summary = this.savingsAccountData.summary || {};
     this.currentBalance = summary.accountBalance || 0;
-    this.availableBalance = summary.availableBalance || summary.accountBalance || 0;
+    // availableBalance is 0 when all of the money is on hold. Fall back only when it is missing.
+    this.availableBalance = summary.availableBalance ?? summary.accountBalance ?? 0;
     this.totalDeposits = summary.totalDeposits || 0;
     this.totalWithdrawals = summary.totalWithdrawals || 0;
     this.interestEarned = summary.totalInterestEarned || 0;
@@ -255,12 +257,13 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
     if (!ctx) return;
 
     const isDark = document.body.classList.contains('dark-theme');
+    const colors = chartThemeColors(isDark);
     const isBar = this.balanceTrendChartType === 'bar';
 
     // Create gradient
     const gradient = ctx.createLinearGradient(0, 0, 0, 250);
-    gradient.addColorStop(0, isDark ? 'rgba(59, 130, 246, 0.35)' : 'rgba(37, 99, 235, 0.22)');
-    gradient.addColorStop(1, 'rgba(37, 99, 235, 0.00)');
+    gradient.addColorStop(0, withAlpha(colors.brand, isDark ? 0.35 : 0.22));
+    gradient.addColorStop(1, withAlpha(colors.brand, 0));
 
     this.balanceTrendChart = new Chart(ctx, {
       type: isBar ? 'bar' : 'line',
@@ -270,18 +273,18 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
           {
             label: this.translate.instant('labels.inputs.Balance') || 'Balance',
             data: this.balanceValues,
-            backgroundColor: isBar ? '#2563eb' : gradient,
-            borderColor: isDark ? '#3b82f6' : '#2563eb',
+            backgroundColor: isBar ? colors.brand : gradient,
+            borderColor: colors.brand,
             borderWidth: isBar ? 0 : 3,
             borderRadius: isBar ? 4 : 0,
             fill: !isBar,
             tension: 0.4,
             pointRadius: isBar || this.balanceValues.length > 20 ? 0 : 5,
             pointHoverRadius: 7,
-            pointBackgroundColor: isDark ? '#3b82f6' : '#2563eb',
-            pointBorderColor: isDark ? '#1e2124' : '#ffffff',
+            pointBackgroundColor: colors.brand,
+            pointBorderColor: colors.surface,
             pointBorderWidth: 2,
-            pointHoverBorderColor: isDark ? '#1e2124' : '#ffffff',
+            pointHoverBorderColor: colors.surface,
             pointHoverBorderWidth: 2
           }
         ]
@@ -314,7 +317,7 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
           x: {
             grid: { display: false },
             ticks: {
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: colors.text3,
               font: { size: 10, weight: '500' },
               maxRotation: 0,
               minRotation: 0,
@@ -333,7 +336,7 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
               ]
             },
             ticks: {
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: colors.text3,
               font: { size: 10, weight: '500' },
               callback: (value: any) => {
                 return `${this.currencySymbol}${Number(value).toLocaleString()}`;
@@ -357,6 +360,7 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
     if (!ctx) return;
 
     const isDark = document.body.classList.contains('dark-theme');
+    const colors = chartThemeColors(isDark);
     const isPie = this.txnSplitChartType === 'pie';
 
     const depositLabel = this.translate.instant('labels.inputs.Total Deposits') || 'Deposits';
@@ -379,12 +383,12 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
               this.interestEarned
             ],
             backgroundColor: [
-              '#2563eb',
-              '#f43f5e',
-              '#8b5cf6'
+              colors.success,
+              colors.danger,
+              colors.info
             ],
             borderWidth: isPie ? 0 : 4,
-            borderColor: isDark ? '#1e2124' : '#ffffff',
+            borderColor: colors.surface,
             borderRadius: isPie ? 0 : 6,
             hoverBorderWidth: 0
           }
@@ -400,7 +404,7 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
             labels: {
               padding: 20,
               font: { size: 11, weight: '500' },
-              color: isDark ? '#e2e8f0' : '#64748b',
+              color: colors.text2,
               usePointStyle: true,
               pointStyle: 'circle',
               generateLabels: (chart: any) => {
@@ -411,7 +415,7 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
                     return {
                       text: `${label}: ${this.currencySymbol}${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                       fillStyle: data.datasets[0].backgroundColor[i],
-                      fontColor: isDark ? '#e2e8f0' : '#64748b',
+                      fontColor: colors.text2,
                       hidden: false,
                       index: i
                     };
@@ -449,19 +453,19 @@ export class SavingsAccountDashboardComponent implements OnInit, AfterViewInit, 
                 c.restore();
 
                 const valFontSize = Math.round(height * 0.11);
-                c.font = `600 ${valFontSize}px 'DM Sans', sans-serif`;
+                c.font = `600 ${valFontSize}px ${colors.fontFamily}`;
                 c.textBaseline = 'bottom';
                 c.textAlign = 'center';
                 const text = `${this.currencySymbol}${this.currentBalance.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
                 const textX = chartArea.left + width / 2;
                 const textY = chartArea.top + height / 2;
-                c.fillStyle = isDark ? '#ffffff' : '#0f172a';
+                c.fillStyle = colors.text1;
                 c.fillText(text, textX, textY - 2);
 
                 const labelFontSize = Math.round(height * 0.05);
-                c.font = `700 ${labelFontSize}px 'DM Sans', sans-serif`;
+                c.font = `700 ${labelFontSize}px ${colors.fontFamily}`;
                 c.textBaseline = 'top';
-                c.fillStyle = isDark ? '#94a3b8' : '#64748b';
+                c.fillStyle = colors.text3;
                 const netBalanceLabel = (
                   this.translate.instant('labels.heading.Net Balance') || 'NET BALANCE'
                 ).toUpperCase();

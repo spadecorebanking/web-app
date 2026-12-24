@@ -38,10 +38,12 @@ export class ExternalIdentifierComponent implements OnInit {
   iconVisible = false;
   displayL = false;
   displayR = true;
-  emptyValue = false;
+
+  get emptyValue(): boolean {
+    return !this.externalId?.trim();
+  }
 
   ngOnInit(): void {
-    this.emptyValue = !this.externalId || this.externalId === '';
     this.displayL = this.display === 'left';
     this.displayR = this.display === 'right';
   }
@@ -59,10 +61,12 @@ export class ExternalIdentifierComponent implements OnInit {
 
   copyValue(): void {
     if (!this.hideCopy) {
-      this.clipboard.copy(this.externalId);
+      const copied = this.clipboard.copy(this.externalId);
       this.alertService.alert({
         type: this.translateService.instant('errors.clipboard.type'),
-        message: this.translateService.instant('errors.clipboard.copied', { value: this.externalId })
+        message: this.translateService.instant(copied ? 'errors.clipboard.copied' : 'errors.clipboard.failed', {
+          value: this.externalId
+        })
       });
     }
   }

@@ -1,0 +1,641 @@
+/**
+ * Copyright since 2025 Mifos Initiative
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+/**
+ * Spade look and feel: the Spade Core Banking palette, type and shapes, in light
+ * and dark, layered over the upstream Mifos theme.
+ *
+ * Why one file. This web app is a fork that pulls openMF/web-app regularly, and
+ * every upstream file restyled by hand is a future merge conflict. So the look is
+ * concentrated here, loaded last from `main.scss`, and reaches the rest of the
+ * app through the token systems upstream already uses:
+ *
+ *   1. `--spade-*`        Spade's own tokens (this file only defines them).
+ *   2. `--brand-primary-*` the tenant brand colour; Spade purple by default.
+ *   3. `--md-sys-color-*` and `--mat-sys-*`, read by the shell (toolbar, side
+ *      menu) and ~400 component rules; upstream never defined most of them
+ *      globally, so they used to fall back to hard-coded Mifos blues and greys.
+ *   4. `--ds-*`, upstream's design tokens (`_design-tokens.scss`), ~2,000 uses.
+ *   5. Angular Material's own component tokens, through its override mixins,
+ *      which fail the build if Material renames a token.
+ *
+ * Palette source: the customer portal (portal-frontend/app/globals.css) and the
+ * public website, so the three products read as one. Every text/background pair
+ * below was measured against WCAG 2.2 AA (4.5:1 text, 3:1 UI boundaries); the
+ * table is in docs/spade-theme.md. Re-measure when changing a value.
+ *
+ * Selector strategy, which the order of this file depends on:
+ * - Tokens that are plain values go on `body` (light) and `body.dark-theme`.
+ * - Tokens defined in terms of other tokens go on the elements that carry the
+ *   theme class: body and the app root (see section 3). A custom property's
+ *   var() resolves on the element that declares it, so these must not go on
+ *   :root, or dark mode would inherit values resolved from light ones.
+ *   The (0,1,1) specificity also beats Material's `.dark-theme` (0,1,0) and
+ *   ties upstream's `body.dark-theme`, which this file follows in source order.
+ */
+
+@use '@angular/material' as mat;
+
+/* ============================================================== *
+ * 1. Brand defaults
+ * ============================================================== */
+
+/*
+ * ThemeStorageService removes `--brand-primary-*` from <html> for the default
+ * theme and sets them inline for any other. Declaring the default here means the
+ * Spade purple applies wherever upstream code wrote `var(--brand-primary-500,
+ * #1074b9)`: the Mifos blue fallback is never reached. A tenant colour, set
+ * inline on the same element, still wins.
+ */
+:root {
+  --brand-primary-100: #9d97ff;
+  --brand-primary-500: #6155f5;
+  --brand-primary-700: #4035c4;
+}
+
+/* ============================================================== *
+ * 2. Spade tokens
+ * ============================================================== */
+
+body {
+  color-scheme: light;
+
+  /*
+   * Type and text colour for everything Material does not set. Upstream's
+   * _text.scss sets Roboto on body; this file loads after it, so this wins.
+   * scrollbar-color is inherited, so one declaration themes every scroller.
+   */
+  font-family: var(--spade-font-sans);
+  color: var(--spade-text-1);
+  scrollbar-color: var(--spade-line-strong) transparent;
+
+  /* Type. Geist is loaded in index.html; Roboto is the fallback upstream used. */
+  --spade-font-sans: 'Geist', 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --spade-font-mono: 'Geist Mono', 'Roboto Mono', ui-monospace, monospace;
+
+  /* Surfaces, back to front. Elevation reads through lightness and hairlines. */
+  --spade-canvas: #f6f6f7; /* page behind cards */
+  --spade-surface: #fff; /* cards, tables, panels */
+  --spade-surface-sunken: #f4f4f5; /* wells and stripes inside a card */
+  --spade-surface-muted: #f4f4f5; /* inputs, table headers, hover rows */
+  --spade-surface-raised: #fff; /* menus, dialogs, popovers (lifted by shadow) */
+
+  /* Lines. Hairlines are decorative; field borders must reach 3:1 (WCAG 1.4.11). */
+  --spade-line: #e4e4e7;
+  --spade-line-strong: #d4d4d8;
+  --spade-field-border: #8a8a93; /* 3.11:1 on surface-muted, 3.42:1 on white */
+
+  /* Text. Each passes 4.5:1 on every light surface above. */
+  --spade-text-1: #18181b; /* 16.4:1 on canvas */
+  --spade-text-2: #52525b; /* 7.0:1 on surface-muted */
+  --spade-text-3: #696972; /* 4.9:1 on surface-muted */
+
+  /* Status: text/icon colour and the tinted background behind it. */
+  --spade-success: #047857;
+  --spade-success-soft: #ecfdf5;
+  --spade-warning: #b45309;
+  --spade-warning-soft: #fffbeb;
+  --spade-danger: #b91c1c;
+  --spade-danger-soft: #fef2f2;
+  --spade-info: #0369a1;
+  --spade-info-soft: #f0f9ff;
+
+  /*
+   * Brand roles. They reference only the theme-independent `--brand-primary-*`,
+   * so they are safe to declare per theme here.
+   * - brand: fills, links, focus rings, active states (#6155f5: 5.09:1 on white).
+   * - brand-strong: brand text on a brand tint, where the mid-tone measures only
+   *   4.1:1 (#4035c4 on the strong tint: 6.5:1).
+   * - brand-deep: the same in both themes, like upstream's navy --ds-blue-900,
+   *   which plays two parts: a fill under white text, and in dark mode the text
+   *   on a light brand accent (teller buttons, selected step icons). brand-700
+   *   alone is too light for the second part (#4035c4 on #9d97ff: 3.29:1), so it
+   *   is brand-700 darkened to 65%: #2a227f for Spade. For every preset in
+   *   theme.model.ts it measures at least 5.05:1 on the preset's light tone and
+   *   11.99:1 under white text. Derived, so a tenant's brand still shows.
+   */
+  --spade-brand: var(--brand-primary-500);
+  --spade-brand-strong: var(--brand-primary-700);
+  --spade-brand-deep: color-mix(in srgb, var(--brand-primary-700) 65%, #000);
+
+  /* Label colour on a brand fill. White on #6155f5 is 5.09:1. */
+  --spade-on-brand: #fff;
+
+  /* Shape: one set of corners for the whole app, as in the portal. */
+  --spade-radius-sm: 6px; /* chips inside fields, small badges */
+  --spade-radius-field: 8px; /* inputs, selects, small wells */
+  --spade-radius-card: 14px; /* cards, tables, panels */
+  --spade-radius-panel: 20px; /* dialogs, drawers */
+  --spade-radius-pill: 9999px; /* buttons, chips */
+
+  /* Depth: cards rely on a hairline, overlays get real lift. */
+  --spade-shadow-card: 0 1px 2px 0 rgb(24 24 27 / 4%);
+  --spade-shadow-raised: 0 2px 8px rgb(24 24 27 / 8%);
+  --spade-shadow-pop: 0 12px 32px -8px rgb(24 24 27 / 18%), 0 2px 6px -2px rgb(24 24 27 / 8%);
+
+  /* Motion: ease-out for enters and state changes, short for frequent ones. */
+  --spade-ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --spade-duration-fast: 150ms;
+}
+
+/*
+ * Dark palette. A near-black base (not pure black) with surfaces that get lighter
+ * as they rise, so depth survives where shadows barely show. Text is solid, not
+ * translucent, so its contrast is the measured one on every surface.
+ */
+body.dark-theme {
+  color-scheme: dark;
+
+  --spade-canvas: #0b0b0d;
+  --spade-surface: #17171a;
+  --spade-surface-sunken: #121215;
+  --spade-surface-muted: #222226;
+  --spade-surface-raised: #1f1f23;
+  --spade-line: rgb(255 255 255 / 9%);
+  --spade-line-strong: rgb(255 255 255 / 16%);
+  --spade-field-border: #7a7a84; /* 3.73:1 on surface-muted */
+  --spade-text-1: #f4f4f5; /* 16.3:1 on surface */
+  --spade-text-2: #a1a1aa; /* 6.2:1 on surface-muted */
+  --spade-text-3: #8b8b94; /* 4.7:1 on surface-muted */
+
+  /*
+   * Soft status tints are opaque: 14% of the status hue over the surface,
+   * precomputed. A translucent tint would change with whatever sits behind it,
+   * and computed-style contrast checks (the upstream Playwright suite) cannot
+   * see through alpha. Each status colour on its tint is 8.2:1 or more.
+   */
+  --spade-success: #6ee7b7;
+  --spade-success-soft: #162e28; /* 14% rgb(16 185 129) over #17171a; 9.47:1 */
+  --spade-warning: #fcd34d;
+  --spade-warning-soft: #362a18; /* 14% rgb(245 158 11) over #17171a; 9.70:1 */
+  --spade-danger: #fca5a5;
+  --spade-danger-soft: #351d20; /* 14% rgb(239 68 68) over #17171a; 8.21:1 */
+  --spade-info: #7dd3fc;
+  --spade-info-soft: #162b37; /* 14% rgb(14 165 233) over #17171a; 8.78:1 */
+
+  /*
+   * Dark mode uses the light brand tone for fills, text and tints alike: it is
+   * 6.3:1 or better on every dark surface and carries dark label text (7.0:1).
+   */
+  --spade-brand: var(--brand-primary-100);
+  --spade-brand-strong: var(--brand-primary-100);
+  --spade-on-brand: #18181b;
+  --spade-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 40%);
+  --spade-shadow-raised: 0 2px 8px rgb(0 0 0 / 45%);
+  --spade-shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 65%), 0 2px 6px -2px rgb(0 0 0 / 40%);
+}
+
+/* ============================================================== *
+ * 3. Derived tokens and bridges to the upstream token systems
+ * ============================================================== */
+
+/*
+ * `body .light-theme, body .dark-theme` match the <mifosx-web-app> root too,
+ * which carries the theme class as well (WebAppComponent's host binding). Without
+ * them, Material's `.dark-theme` tokens re-declared on that element would sit
+ * between body and the page and win by inheritance: the page measured #303030.
+ */
+body.light-theme,
+body.dark-theme,
+body .light-theme,
+body .dark-theme {
+  /* Brand tints for hover and selected backgrounds, mixed into the surface. */
+  --spade-brand-tint: color-mix(in srgb, var(--spade-brand) 8%, var(--spade-surface));
+  --spade-brand-tint-strong: color-mix(in srgb, var(--spade-brand) 14%, var(--spade-surface));
+
+  /*
+   * `--md-sys-color-*`: Material 3 system roles. The toolbar, side menu and many
+   * upstream components read these with hard-coded Mifos fallbacks; defining them
+   * once moves all of them onto the Spade palette.
+   */
+  --md-sys-color-primary: var(--spade-brand);
+  --md-sys-color-on-primary: var(--spade-on-brand);
+  --md-sys-color-primary-container: var(--spade-brand-tint-strong);
+  --md-sys-color-on-primary-container: var(--spade-text-1);
+  --md-sys-color-secondary-container: var(--spade-surface-muted);
+  --md-sys-color-on-secondary-container: var(--spade-text-1);
+  --md-sys-color-tertiary: var(--spade-info);
+  --md-sys-color-surface: var(--spade-surface);
+  --md-sys-color-surface-container-low: var(--spade-surface);
+  --md-sys-color-surface-container: var(--spade-surface-raised);
+  --md-sys-color-surface-container-high: var(--spade-surface-muted);
+  --md-sys-color-surface-container-highest: var(--spade-surface-muted);
+  --md-sys-color-on-surface: var(--spade-text-1);
+  --md-sys-color-on-surface-variant: var(--spade-text-2);
+  --md-sys-color-outline: var(--spade-field-border);
+  --md-sys-color-outline-variant: var(--spade-line);
+  --md-sys-color-error: var(--spade-danger);
+  --md-sys-color-error-container: var(--spade-danger-soft);
+  --md-sys-color-on-error-container: var(--spade-danger);
+
+  /* `--mat-sys-*`: the same roles under Angular Material's M3 names. */
+  --mat-sys-primary: var(--spade-brand);
+  --mat-sys-on-primary: var(--spade-on-brand);
+  --mat-sys-primary-container: var(--spade-brand-tint-strong);
+  --mat-sys-on-primary-container: var(--spade-text-1);
+  --mat-sys-secondary-container: var(--spade-surface-muted);
+  --mat-sys-on-secondary-container: var(--spade-text-1);
+  --mat-sys-tertiary: var(--spade-info);
+  --mat-sys-tertiary-container: var(--spade-info-soft);
+  --mat-sys-on-tertiary-container: var(--spade-info);
+  --mat-sys-surface: var(--spade-surface);
+  --mat-sys-surface-container-low: var(--spade-surface);
+  --mat-sys-surface-container: var(--spade-surface-raised);
+  --mat-sys-surface-container-high: var(--spade-surface-muted);
+  --mat-sys-on-surface: var(--spade-text-1);
+  --mat-sys-on-surface-variant: var(--spade-text-2);
+  --mat-sys-outline: var(--spade-field-border);
+  --mat-sys-outline-variant: var(--spade-line);
+  --mat-sys-error: var(--spade-danger);
+  --mat-sys-error-container: var(--spade-danger-soft);
+  --mat-sys-on-error-container: var(--spade-danger);
+
+  /*
+   * `--ds-*`: upstream's design tokens. Same names, Spade values, so upstream
+   * screens built on them follow the palette (and the tenant colour, for the
+   * "blue" scale, which is really the brand scale) without being edited.
+   * `--ds-action-*` is left alone: upstream keeps approve/reject fills identical
+   * in both themes on purpose.
+   */
+  --ds-blue-900: var(--spade-brand-deep);
+  --ds-blue-700: var(--spade-brand-strong); /* often text on --ds-blue-50 */
+  --ds-blue-600: var(--spade-brand);
+  --ds-blue-400: color-mix(in srgb, var(--spade-brand) 70%, var(--spade-surface));
+  --ds-blue-100: color-mix(in srgb, var(--spade-brand) 20%, var(--spade-surface));
+  --ds-blue-50: var(--spade-brand-tint-strong);
+  --ds-blue-20: var(--spade-brand-tint);
+  --ds-surface: var(--spade-surface);
+  --ds-surface-alt: var(--spade-surface-sunken);
+  --ds-surface-head: var(--spade-surface-muted);
+  --ds-border: var(--spade-line);
+  --ds-border-strong: var(--spade-line-strong);
+  --ds-text-1: var(--spade-text-1);
+  --ds-text-2: var(--spade-text-2);
+  --ds-text-3: var(--spade-text-3);
+  --ds-paid: var(--spade-success);
+  --ds-paid-bg: var(--spade-success-soft);
+  --ds-partial: var(--spade-warning);
+  --ds-partial-bg: var(--spade-warning-soft);
+  --ds-alert: var(--spade-danger);
+  --ds-alert-bg: var(--spade-danger-soft);
+  --ds-zero: var(--spade-text-3);
+  --ds-shadow-xs: var(--spade-shadow-card);
+  --ds-shadow-sm: var(--spade-shadow-raised);
+  --ds-shadow-md: var(--spade-shadow-pop);
+  --ds-radius-sm: var(--spade-radius-sm);
+  --ds-radius: var(--spade-radius-field);
+  --ds-radius-lg: var(--spade-radius-card);
+
+  /* ------------------------------------------------------------ *
+   * 4. Angular Material component tokens
+   * ------------------------------------------------------------ */
+
+  /* Page and navigation surfaces. */
+  @include mat.sidenav-overrides(
+    (
+      content-background-color: var(--spade-canvas),
+      container-background-color: var(--spade-surface),
+      container-divider-color: var(--spade-line)
+    )
+  );
+
+  /* Cards, tables and other in-page panels sit on the surface, with Spade corners. */
+  @include mat.card-overrides(
+    (
+      elevated-container-color: var(--spade-surface),
+      outlined-container-color: var(--spade-surface),
+      filled-container-color: var(--spade-surface-muted),
+      outlined-outline-color: var(--spade-line),
+      elevated-container-shape: var(--spade-radius-card),
+      outlined-container-shape: var(--spade-radius-card),
+      filled-container-shape: var(--spade-radius-card)
+    )
+  );
+  @include mat.table-overrides(
+    (
+      background-color: var(--spade-surface),
+      row-item-outline-color: var(--spade-line)
+    )
+  );
+  @include mat.paginator-overrides(
+    (
+      container-background-color: var(--spade-surface)
+    )
+  );
+  @include mat.expansion-overrides(
+    (
+      container-background-color: var(--spade-surface),
+      container-shape: var(--spade-radius-card),
+      actions-divider-color: var(--spade-line)
+    )
+  );
+  @include mat.stepper-overrides(
+    (
+      container-color: var(--spade-surface)
+    )
+  );
+  @include mat.tree-overrides(
+    (
+      container-background-color: var(--spade-surface)
+    )
+  );
+  @include mat.button-toggle-overrides(
+    (
+      background-color: var(--spade-surface),
+      divider-color: var(--spade-line-strong)
+    )
+  );
+  @include mat.divider-overrides(
+    (
+      color: var(--spade-line)
+    )
+  );
+
+  /* Overlays are raised: lighter in dark mode, shadowed in light mode. */
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--spade-surface-raised),
+      container-shape: var(--spade-radius-panel)
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-color: var(--spade-surface-raised),
+      container-shape: 12px
+    )
+  );
+  @include mat.select-overrides(
+    (
+      panel-background-color: var(--spade-surface-raised)
+    )
+  );
+  @include mat.autocomplete-overrides(
+    (
+      background-color: var(--spade-surface-raised),
+      container-shape: 12px
+    )
+  );
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-background-color: var(--spade-surface-raised),
+      calendar-container-shape: var(--spade-radius-card)
+    )
+  );
+  @include mat.timepicker-overrides(
+    (
+      container-background-color: var(--spade-surface-raised),
+      container-shape: 12px
+    )
+  );
+  @include mat.bottom-sheet-overrides(
+    (
+      container-background-color: var(--spade-surface-raised),
+      container-shape: var(--spade-radius-panel)
+    )
+  );
+  @include mat.snack-bar-overrides(
+    (
+      container-shape: 10px
+    )
+  );
+  @include mat.tooltip-overrides(
+    (
+      container-shape: 6px
+    )
+  );
+
+  /* Buttons and chips are pills, as in the portal. Icon buttons stay round. */
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--spade-radius-pill),
+      outlined-container-shape: var(--spade-radius-pill),
+      protected-container-shape: var(--spade-radius-pill),
+      text-container-shape: var(--spade-radius-pill),
+      tonal-container-shape: var(--spade-radius-pill),
+      outlined-outline-color: var(--spade-line-strong)
+    )
+  );
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: var(--spade-radius-pill)
+    )
+  );
+
+  /*
+   * Form fields: Spade corners, and an outline that reaches 3:1 so the field is
+   * identifiable (Material's default 38% black measured below that on canvas).
+   */
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--spade-radius-field),
+      outlined-outline-color: var(--spade-field-border),
+      filled-container-shape: var(--spade-radius-field)
+    )
+  );
+}
+
+/*
+ * The app-wide background token lives on <html> in Material's light theme;
+ * matching that element keeps the value in one place for both themes.
+ */
+html {
+  background-color: #f6f6f7;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='dark'] {
+  background-color: #0b0b0d;
+}
+
+/* ============================================================== *
+ * 5. Shell
+ * ============================================================== */
+
+/*
+ * Toolbar. Light mode keeps the Mifos pattern of a brand-coloured bar, now Spade
+ * purple (white text 5.09:1). In dark mode a light-purple bar would need dark
+ * text, but the toolbar hard-codes white, and a bright bar is glaring at night;
+ * so it becomes the card surface with a hairline, and the brand shows in the
+ * active items instead. White on the dark surface is 16:1.
+ */
+body.dark-theme .mat-toolbar.mat-primary {
+  --mat-toolbar-container-background-color: var(--spade-surface);
+  --mat-toolbar-container-text-color: var(--spade-text-1);
+
+  border-block-end: 1px solid var(--spade-line);
+}
+
+/* On the purple bar a purple focus ring would vanish; white reaches 5.09:1. */
+body.light-theme .mat-toolbar.mat-primary :focus-visible {
+  outline-color: #fff;
+}
+
+/*
+ * Entity and account headers: the brand slab at the top of a client, group,
+ * centre, loan, savings, share or deposit view. Light mode fills it with
+ * brand-500 under white text (5.09:1). In dark mode the primary role is the
+ * light brand-100, which made a glaring slab and, where upstream hard-codes
+ * white text (.account-card .header), about 2.3:1. Dark mode fills it with the
+ * deep brand tone instead, under white text: 12.09:1 for Spade and at least
+ * 11.99:1 for every preset in theme.model.ts, in the brand's own hue, so
+ * tenant branding still shows.
+ *
+ * Two header systems exist upstream:
+ *  - <mifosx-account-header> paints --md-sys-color-primary/on-primary with
+ *    !important; re-pointing those two roles on the element (they inherit to
+ *    its content, including loans-view's projected-text rules) is enough.
+ *  - .account-card .header (and the shares card) paints the M2 $primary 500
+ *    swatch with literal white text, and the signature chip under the photo
+ *    repeats the swatch. The :is() takes its most specific argument, so both
+ *    branches score (0,4,2) and outrank the dark mixin's rules
+ *    (`.dark-theme <view> .account-card .header` is 0,3,1 and
+ *    `... .profile-image-container .signature` is 0,4,1).
+ */
+body.dark-theme mifosx-account-header {
+  --md-sys-color-primary: var(--spade-brand-deep);
+  --md-sys-color-on-primary: #fff;
+}
+
+body.dark-theme
+  :is(
+    mifosx-clients-view,
+    mifosx-centers-view,
+    mifosx-groups-view,
+    mifosx-fixed-deposit-account-view,
+    mifosx-loans-view,
+    mifosx-recurring-deposits-account-view,
+    mifosx-savings-account-view
+  )
+  .account-card
+  :is(.header, .profile-image-container .signature),
+body.dark-theme mifosx-shares-account-view .shares-account-card .header {
+  background-color: var(--spade-brand-deep);
+}
+
+/* The header's menu button otherwise takes the dim secondary icon colour. */
+body.dark-theme
+  :is(
+    mifosx-fixed-deposit-account-view,
+    mifosx-recurring-deposits-account-view,
+    mifosx-savings-account-view,
+    mifosx-shares-account-view
+  )
+  .header
+  .mat-mdc-icon-button {
+  color: #fff;
+}
+
+body.dark-theme mifosx-shares-account-view .shares-account-card .table-headers {
+  background-color: var(--spade-brand-deep);
+  color: #fff;
+}
+
+/* ============================================================== *
+ * 6. Global polish
+ * ============================================================== */
+
+/*
+ * Upstream's .alert (_misc.scss) names Roboto and a fixed light blue, which
+ * glared in dark mode. The info tint is light-on-light or dark-on-dark per
+ * theme; _dark_content.scss gives it light text.
+ */
+.alert {
+  font-family: inherit;
+  background-color: var(--spade-info-soft);
+}
+
+/*
+ * Upstream's loading strip under the toolbar (_misc.scss) is a 12px white-blue-
+ * white gradient: a bright band in dark mode. A slim brand gradient fading to
+ * transparent reads in both themes. It is absolutely positioned, so the height
+ * change does not move the layout; upstream's grow/move animation is kept.
+ */
+.loading {
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--spade-brand), transparent);
+}
+
+/* Browser surfaces carry the palette. */
+::selection {
+  background: color-mix(in srgb, var(--brand-primary-500) 18%, transparent);
+  color: inherit;
+}
+
+:where(input, textarea) {
+  caret-color: var(--spade-brand);
+}
+
+/* Amounts and dates in tables line up in columns. */
+:where(table, .mat-mdc-table) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Balanced line breaks on short headings; never on paragraphs. */
+:where(h1, h2, h3, .mat-mdc-card-title, .mat-mdc-dialog-title) {
+  text-wrap: balance;
+}
+
+/*
+ * One visible keyboard focus ring everywhere, without a ring on mouse clicks.
+ * The brand tone reaches 5.09:1 on white and 7.07:1 on the dark surface, above
+ * the 3:1 WCAG 2.4.11/1.4.11 ask. :where() keeps specificity at zero, so any
+ * component that draws its own focus style still wins.
+ */
+:where(a, button, input, select, textarea, [tabindex], [role='tab'], [role='menuitem']):focus-visible {
+  outline: 2px solid var(--spade-brand);
+  outline-offset: 2px;
+}
+
+/*
+ * Select panel options. main.scss hard-codes Mifos-blue tints here; the panel
+ * renders in the overlay under body, so the brand tokens resolve per theme.
+ * The (0,4,1) selector outranks both of main.scss's rules.
+ */
+body.light-theme,
+body.dark-theme {
+  .mat-mdc-select-panel .mat-mdc-option {
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--spade-brand-tint);
+      }
+    }
+
+    &.mat-mdc-option-active {
+      background-color: var(--spade-brand-tint-strong);
+    }
+
+    &.mdc-list-item--selected {
+      background-color: var(--spade-brand-tint-strong);
+      color: var(--spade-brand-strong);
+    }
+  }
+
+  .mat-mdc-select-panel {
+    background: var(--spade-surface-raised);
+    border-radius: 12px;
+    box-shadow: var(--spade-shadow-pop);
+  }
+}
+
+/* ============================================================== *
+ * 7. Fitting upstream layouts to Geist
+ * ============================================================== */
+
+/*
+ * Geist's figures are wider than Roboto's: "00:00" at 11px with tabular
+ * figures measures 29.67px against 27.41px. On the office services coverage
+ * axis at 320px, a full-day schedule spaces its labels about 43px apart, and
+ * the left-aligned first label then overlaps the centred second one (the
+ * limit is 29.33px; upstream's office-services contract test checks it).
+ * Tracking the axis figures in by 0.03em brings a label to 28.03px, with no
+ * visible change at this size.
+ */
+mifosx-office-services-tab .coverage-axis {
+  letter-spacing: -0.03em;
+}

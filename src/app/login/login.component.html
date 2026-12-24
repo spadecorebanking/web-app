@@ -125,27 +125,9 @@
           }
         </div>
 
-        <!-- Version Info Section -->
-        <div class="login-version-info" *ngIf="displayBackendInfo">
-          <div class="version-info-container">
-            <div class="version-item">
-              <span class="version-label">{{ 'labels.version.Tenant' | translate }}</span>
-              <span class="version-value">{{ tenantDisplayName }}</span>
-            </div>
-            <div class="version-item">
-              <span class="version-label">{{ 'labels.version.Mifos WebApp' | translate }}</span>
-              <span class="version-value">{{ versions?.mifos }}</span>
-            </div>
-            <div class="version-item">
-              <span class="version-label">{{ 'labels.version.Apache Fineract' | translate }}</span>
-              <span class="version-value">{{ versions?.fineract?.version }}</span>
-            </div>
-            <div class="version-item">
-              <span class="version-label">{{ 'labels.version.Server' | translate }}</span>
-              <span class="version-value">{{ server }}</span>
-            </div>
-          </div>
-        </div>
+        @if (displayBackendInfo) {
+          <mifosx-connection-card [server]="server" [tenant]="tenantIdentifier"></mifosx-connection-card>
+        }
       </div>
 
       <!-- Footer -->
@@ -154,9 +136,8 @@
           mat-icon-button
           (click)="reloadSettings()"
           class="reload-button"
-          title="Reload Settings"
           matTooltip="Reload Settings"
-          attr.aria-label="Reload Settings"
+          aria-label="Reload Settings"
         >
           <mifosx-m3-icon name="refresh"></mifosx-m3-icon>
         </button>

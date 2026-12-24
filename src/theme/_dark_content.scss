@@ -14,8 +14,8 @@
 
   mifosx-login {
     .login-container {
-      background-color: #424242;
-      box-shadow: 1px 1px 50px white;
+      background-color: var(--spade-surface);
+      box-shadow: var(--spade-shadow-pop);
 
       .img-container {
         max-width: 20rem;
@@ -38,7 +38,7 @@
             color: white !important;
 
             &:hover {
-              color: #d3d3d3;
+              color: var(--spade-text-2);
             }
           }
         }
@@ -52,7 +52,7 @@
 
   mifosx-view-bulk-import {
     .cover {
-      background-color: #424242;
+      background-color: var(--spade-surface);
       margin-top: 1%;
     }
   }
@@ -132,8 +132,8 @@
       }
 
       .navigation-tabs {
-        background-color: #303135;
-        color: white;
+        background-color: var(--spade-surface-muted);
+        color: var(--spade-text-1);
         overflow: auto;
       }
 
@@ -166,7 +166,7 @@ body.dark-theme {
   table {
     tbody {
       tr:nth-child(even) {
-        background-color: #303135 !important;
+        background-color: var(--spade-surface-sunken) !important;
       }
     }
   }
@@ -174,7 +174,7 @@ body.dark-theme {
 
 .dark-theme {
   .sticky {
-    background-color: #303135 !important;
+    background-color: var(--spade-surface) !important;
   }
 
   // Override the background color of the label text for dark theme
@@ -209,8 +209,8 @@ body.dark-theme {
   mifosx-popover,
   .mat-menu-content,
   .mat-dialog-container {
-    background-color: #303135;
-    color: white;
+    background-color: var(--spade-surface-raised);
+    color: var(--spade-text-1);
   }
 
   // Override the background color of the calendar for dark theme
@@ -219,7 +219,7 @@ body.dark-theme {
   .mat-calendar-body-label,
   .mat-calendar-table,
   .mat-list-item.active {
-    background-color: #303135;
+    background-color: var(--spade-surface-raised);
     border: none;
   }
 
@@ -227,25 +227,25 @@ body.dark-theme {
     border-bottom: lightgray;
   }
 
-  // Changing the logo color for dark mode
-  .img-button,
-  .app-user-photo,
-  .profile-image {
+  // Lighten the grey placeholder silhouette on dark surfaces. Matched by file name,
+  // not by the .img-button/.app-user-photo/.profile-image classes it used to use:
+  // those also hold uploaded client photos, which inverting turned into negatives.
+  [src$='user_placeholder.png'] {
     filter: invert(100%);
   }
 
   a:any-link {
-    color: #0098ff !important;
+    color: var(--spade-brand) !important;
   }
 
   span.breadcrumb-link {
     a {
-      color: #0098ff !important;
+      color: var(--spade-brand) !important;
     }
   }
 
   div.alert {
-    color: #303135;
+    color: var(--spade-text-1);
   }
 
   a.mat-tab-link,
@@ -257,11 +257,13 @@ body.dark-theme {
   // account header; the global dark link blue is unreadable there. Links
   // with .entity-link on regular surfaces keep the global dark link blue.
   mifosx-account-header a.entity-link {
-    color: #e3f2fd !important;
+    color: var(--md-sys-color-on-primary) !important;
   }
 
   // Entity-list toolbar buttons are anchors; keep their own colors instead
   // of the global dark link blue.
+  // In dark mode they keep the solid mid brand tone (--loan-btn-primary-bg),
+  // on which white is 5.09:1.
   a.btn-primary {
     color: #fff !important;
   }
@@ -282,8 +284,8 @@ body.dark-theme {
       0 8px 10px 1px rgb(0 0 0 / 14%),
       0 3px 14px 2px rgb(0 0 0 / 12%);
     display: table;
-    background-color: white;
-    color: #303135;
+    background-color: var(--spade-surface-raised);
+    color: var(--spade-text-1);
   }
 
   #footer {
@@ -298,7 +300,7 @@ body.dark-theme {
     }
 
     .business-date {
-      color: #0098ff;
+      color: var(--spade-brand);
     }
   }
 
@@ -332,8 +334,8 @@ body.dark-theme {
   // Documents section dark theme styling
   mifosx-entity-documents-tab {
     .document-card {
-      background: #2d2d2d;
-      border-color: #444;
+      background: var(--spade-surface);
+      border-color: var(--spade-line-strong);
       box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
 
       &:hover {
@@ -342,43 +344,43 @@ body.dark-theme {
     }
 
     .thumb {
-      background: #1a1a1a;
+      background: var(--spade-surface-sunken);
     }
 
     .preview-overlay {
-      background: rgb(45 45 45 / 95%);
-      color: #0098ff;
+      background: color-mix(in srgb, var(--spade-surface-raised) 95%, transparent);
+      color: var(--spade-brand);
     }
 
     .placeholder {
-      color: #b0b0b0;
+      color: var(--spade-text-2);
 
       fa-icon {
-        color: #888;
+        color: var(--spade-text-3);
       }
     }
 
     .card-body {
       .title {
-        color: rgb(255 255 255 / 87%);
+        color: var(--spade-text-1);
       }
 
       .meta {
-        color: #aaa;
+        color: var(--spade-text-2);
       }
 
       .description {
-        color: rgb(255 255 255 / 70%);
+        color: var(--spade-text-2);
       }
     }
 
     .empty-state {
-      background: #2d2d2d;
-      border-color: #555;
-      color: rgb(255 255 255 / 70%);
+      background: var(--spade-surface);
+      border-color: var(--spade-field-border);
+      color: var(--spade-text-2);
 
       .muted {
-        color: #888;
+        color: var(--spade-text-3);
       }
     }
   }
@@ -387,45 +389,45 @@ body.dark-theme {
   mifosx-entity-notes-tab {
     .tab-container {
       h3 {
-        color: rgb(255 255 255 / 87%);
+        color: var(--spade-text-1);
       }
     }
 
     .note-card {
-      background-color: #2d2d2d;
-      border-color: #444;
+      background-color: var(--spade-surface);
+      border-color: var(--spade-line-strong);
       box-shadow: 0 2px 4px rgb(0 0 0 / 30%);
 
       &:hover {
         box-shadow: 0 4px 8px rgb(0 0 0 / 50%);
-        border-color: #555;
+        border-color: var(--spade-field-border);
       }
     }
 
     .note-content {
-      color: rgb(255 255 255 / 87%);
+      color: var(--spade-text-1);
     }
 
     .note-footer {
-      border-top-color: #444;
+      border-top-color: var(--spade-line-strong);
     }
 
     .note-meta {
-      color: #aaa;
+      color: var(--spade-text-2);
     }
 
     .created-by {
-      color: #0098ff;
+      color: var(--spade-brand);
     }
 
     .created-date {
-      color: #bbb;
+      color: var(--spade-text-2);
     }
 
     .empty-state {
-      background-color: #2d2d2d;
-      color: rgb(255 255 255 / 70%);
-      border-color: #555;
+      background-color: var(--spade-surface);
+      color: var(--spade-text-2);
+      border-color: var(--spade-field-border);
     }
   }
 

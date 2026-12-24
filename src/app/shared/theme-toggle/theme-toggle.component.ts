@@ -6,14 +6,27 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-import { ChangeDetectionStrategy, Component, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ThemingService } from './theming.service';
-import { SettingsService } from 'app/settings/settings.service';
 import { MatIconButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
 import { M3IconComponent } from '../m3-ui/m3-icon/m3-icon.component';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 
+/**
+ * Light/dark toggle in the toolbar and on the login page.
+ *
+ * Spade keeps upstream's template and contract unchanged: one button that flips
+ * the theme, named "Switch to dark theme" or "Switch to light theme". The
+ * upstream Playwright suite drives dark mode through that button, so the fork
+ * keeps passing it after every sync.
+ *
+ * Spade adds theme modes (src/app/shared/theme-toggle/theme-mode.ts): a click
+ * records an explicit Light or Dark choice, and the button reflects the theme
+ * actually applied, which in System mode follows the OS. Returning to System is
+ * done in Settings > Theme and Font. See docs/spade-theme.md.
+ */
 @Component({
   selector: 'mifosx-theme-toggle',
   templateUrl: './theme-toggle.component.html',
@@ -26,10 +39,12 @@ import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ThemeToggleComponent implements OnInit, OnChanges {
+export class ThemeToggleComponent implements OnInit {
   private themingService = inject(ThemingService);
-  private settingsService = inject(SettingsService);
+  private destroyRef = inject(DestroyRef);
+  private changeDetectorRef = inject(ChangeDetectorRef);
 
+  /** Whether the dark theme is applied right now, whatever the mode. */
   darkModeOn: boolean;
 
   /** Translation key describing the theme the toggle will switch to. */
@@ -37,25 +52,24 @@ export class ThemeToggleComponent implements OnInit, OnChanges {
     return this.darkModeOn ? 'tooltips.Switch to light theme' : 'tooltips.Switch to dark theme';
   }
 
+  /**
+   * Follows the applied theme. It can change without a click: in System mode when
+   * the OS switches, from the other toggle instance (toolbar and login page), or
+   * from the Settings page.
+   */
   ngOnInit(): void {
-    this.darkModeOn = !!this.settingsService.themeDarkEnabled;
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    this.darkModeOn = !!this.settingsService.themeDarkEnabled;
+    this.darkModeOn = this.themingService.isDarkMode();
+    this.themingService.theme.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((theme) => {
+      this.darkModeOn = theme === 'dark-theme';
+      this.changeDetectorRef.markForCheck();
+    });
   }
 
   /**
-   * Toggle between light and dark themes
-   * This method handles the complete theme switching process:
-   * 1. Toggles the local state
-   * 2. Persists the preference to settings
+   * Switches to the other theme and records it as the user's explicit choice, so
+   * it no longer follows the OS.
    */
   toggleTheme() {
-    // Step 1: Toggle the dark mode state
-    this.darkModeOn = !this.darkModeOn;
-    // Step 2: Persist the theme preference to localStorage via settings service
-    this.settingsService.setThemeDarkEnabled(this.darkModeOn);
-    this.themingService.setDarkMode(this.darkModeOn);
+    this.themingService.setMode(this.darkModeOn ? 'light' : 'dark');
   }
 }

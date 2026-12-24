@@ -6,10 +6,11 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+import { ChangeDetectorRef, EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
 import { SavingsAccountChargesStepComponent } from './savings-account-charges-step.component';
@@ -33,7 +34,8 @@ describe('SavingsAccountChargesStepComponent', () => {
       providers: [
         { provide: MatDialog, useValue: dialog },
         { provide: Dates, useValue: { formatDate: jest.fn(() => '20 March 2100') } },
-        { provide: SettingsService, useValue: { maxFutureDate, businessDate } }
+        { provide: SettingsService, useValue: { maxFutureDate, businessDate } },
+        { provide: ChangeDetectorRef, useValue: { markForCheck: jest.fn() } }
       ]
     }).compileComponents();
 
@@ -86,5 +88,110 @@ describe('SavingsAccountChargesStepComponent', () => {
     component.ngOnChanges();
 
     expect(component.chargesDataSource).toEqual([{ chargeId: 7, amount: 5, id: 7 }]);
+  });
+});
+
+describe('SavingsAccountChargesStepComponent unconfirmed charge edits', () => {
+  const charge = { chargeTimeType: { value: 'Specified due date' }, dueDate: '15 January 2026', amount: 5 };
+  let component: SavingsAccountChargesStepComponent;
+  let afterClosed: Subject<unknown>;
+  let dialogForm: { dirty: boolean };
+  let close: jest.Mock;
+  let open: jest.Mock;
+  let pageInjector: EnvironmentInjector;
+
+  beforeEach(() => {
+    afterClosed = new Subject<unknown>();
+    dialogForm = { dirty: false };
+    close = jest.fn();
+    open = jest.fn(() => ({ afterClosed: () => afterClosed, componentInstance: { form: dialogForm }, close }));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: MatDialog, useValue: { open } },
+        { provide: Dates, useValue: { formatDate: jest.fn(() => '20 March 2100') } },
+        { provide: SettingsService, useValue: { maxFutureDate: new Date(2100, 0, 1), businessDate: new Date() } },
+        { provide: ChangeDetectorRef, useValue: { markForCheck: jest.fn() } }
+      ]
+    });
+    pageInjector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    component = pageInjector.runInContext(() => new SavingsAccountChargesStepComponent());
+    component.chargesDataSource = [charge];
+  });
+
+  it('keeps the edit charge dialog open on browser Back so the unsaved-changes guard can ask first', () => {
+    component.editChargeAmount(charge);
+
+    expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ closeOnNavigation: false }));
+  });
+
+  it('closes an open edit charge dialog once the page is left', () => {
+    component.editChargeAmount(charge);
+
+    pageInjector.destroy();
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('has no draft while no edit charge dialog is open', () => {
+    expect(component.hasChargeDraft()).toBe(false);
+  });
+
+  it('has no draft while the open edit charge dialog is unchanged', () => {
+    component.editChargeAmount(charge);
+
+    expect(component.hasChargeDraft()).toBe(false);
+  });
+
+  it('reports a changed charge amount that is not confirmed yet', () => {
+    component.editChargeAmount(charge);
+    dialogForm.dirty = true;
+
+    expect(component.hasChargeDraft()).toBe(true);
+  });
+
+  it('drops the draft once the dialog is closed', () => {
+    component.editChargeAmount(charge);
+    dialogForm.dirty = true;
+
+    afterClosed.next(undefined);
+
+    expect(component.hasChargeDraft()).toBe(false);
+  });
+
+  it('keeps pristine true when editChargeAmount, editChargeDate, or editChargeFeeInterval is cancelled', () => {
+    component.editChargeAmount(charge);
+    afterClosed.next(undefined);
+    expect(component.pristine).toBe(true);
+
+    component.editChargeDate(charge);
+    afterClosed.next(undefined);
+    expect(component.pristine).toBe(true);
+
+    component.editChargeFeeInterval(charge);
+    afterClosed.next(undefined);
+    expect(component.pristine).toBe(true);
+  });
+
+  it('marks pristine false and updates charge when editChargeAmount is confirmed', () => {
+    const cdr = TestBed.inject(ChangeDetectorRef);
+    component.editChargeAmount(charge);
+    afterClosed.next({ data: { value: { amount: 25 } } });
+
+    expect(component.pristine).toBe(false);
+    expect(component.chargesDataSource[0]).toEqual({ ...charge, amount: 25 });
+    expect(cdr.markForCheck).toHaveBeenCalled();
+  });
+
+  it('does not insert undefined when editChargeDate receives an unsupported chargeTimeType', () => {
+    const unknownCharge = { chargeTimeType: { value: 'Unknown Fee' }, amount: 10 };
+    component.chargesDataSource = [unknownCharge];
+
+    component.editChargeDate(unknownCharge);
+    afterClosed.next({ data: { value: { date: new Date(2026, 5, 1) } } });
+
+    expect(component.chargesDataSource).toEqual([unknownCharge]);
+    expect(component.pristine).toBe(true);
   });
 });

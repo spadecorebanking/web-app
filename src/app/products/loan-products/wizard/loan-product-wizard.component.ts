@@ -17,7 +17,15 @@ import {
   ViewChild,
   inject
 } from '@angular/core';
-import { FormBuilder, FormGroup, UntypedFormControl, UntypedFormGroup, ValidatorFn, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormGroup,
+  UntypedFormControl,
+  UntypedFormGroup,
+  ValidatorFn,
+  Validators
+} from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -100,6 +108,7 @@ import {
   isValidRepaymentDayPair,
   secondRepaymentDayOptions
 } from 'app/shared/loan/semi-monthly/semi-monthly';
+import { PendingApprovalService } from 'app/core/maker-checker/pending-approval.service';
 
 /**
  * Fallback currency symbols for the Review banner, keyed by ISO currency code. Used only when the
@@ -279,6 +288,7 @@ const BUY_DOWN_FEE_REVIEW_FIELDS: ReadonlyArray<{ key: keyof BuyDownFee; label: 
   styleUrls: ['./loan-product-wizard.component.scss']
 })
 export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewChecked, OnDestroy {
+  private pendingApproval = inject(PendingApprovalService);
   private readonly fb = inject(FormBuilder);
   private readonly productsService = inject(ProductsService);
   private readonly loanProducts = inject(LoanProducts);
@@ -389,6 +399,8 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
 
   /** Selected refund types, mirroring Classic's `supportedInterestRefundTypes` field. */
   supportedInterestRefundTypes: StringEnumOptionData[] = [];
+  /** Selected fee refund types, mirroring Classic's `supportedFeeRefundTypes` field. */
+  supportedFeeRefundTypes: StringEnumOptionData[] = [];
   /** Deferred income state the reused step binds to, mirroring Classic's field of the same name. */
   deferredIncomeRecognition: DeferredIncomeRecognition | null = null;
 
@@ -749,6 +761,15 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
 
   get chargesMultiDisburseControl(): UntypedFormControl | null {
     return (this.form?.get('multiDisburseLoan') as UntypedFormControl) ?? null;
+  }
+
+  /**
+   * The Charges step re-subscribes to this form's `valueChanges` whenever the reference changes, so in
+   * Classic mode it can be the hosted Settings form itself (undefined until the `@ViewChild` resolves):
+   * `enableDownPayment` / `loanScheduleType` are not mirrored.
+   */
+  get chargesSettingsForm(): AbstractControl | null {
+    return (this.usesClassicSteps ? this.loanProductSettingsStep?.loanProductSettingsForm : this.form) ?? null;
   }
 
   /**
@@ -1540,6 +1561,7 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
       // Raw option objects here, exactly as Classic holds them; `buildClassicPayload` maps them to the
       // id list the create contract wants, mirroring Classic's `mapStringEnumOptionToIdList`.
       loanProduct['supportedInterestRefundTypes'] = this.supportedInterestRefundTypes;
+      loanProduct['supportedFeeRefundTypes'] = this.supportedFeeRefundTypes;
 
       const capitalizedIncome = this.deferredIncomeRecognition?.capitalizedIncome;
       if (capitalizedIncome) {
@@ -1585,8 +1607,10 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
     // strategy, and travel as an id list rather than the option objects the preview renders.
     if (this.isAdvancedPaymentStrategy) {
       payload['supportedInterestRefundTypes'] = (this.supportedInterestRefundTypes ?? []).map((type) => type.id);
+      payload['supportedFeeRefundTypes'] = (this.supportedFeeRefundTypes ?? []).map((type) => type.id);
     } else {
       delete payload['supportedInterestRefundTypes'];
+      delete payload['supportedFeeRefundTypes'];
       delete payload['daysInYearCustomStrategy'];
     }
 
@@ -1606,6 +1630,9 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
     // set this; for the rest the key stays absent and buildPayload keeps its template-driven default.
     if (rendersInterestRefundStep(this.profileMode) && this.supportedInterestRefundTypes.length > 0) {
       formValue.supportedInterestRefundTypes = this.supportedInterestRefundTypes.map((type) => type.id);
+    }
+    if (rendersInterestRefundStep(this.profileMode) && this.supportedFeeRefundTypes.length > 0) {
+      formValue.supportedFeeRefundTypes = this.supportedFeeRefundTypes.map((type) => type.id);
     }
     const merged = buildPayload(formValue, this.profileMode, this.loanProductsTemplate);
     this.applyAdvancedPaymentAllocation(merged);
@@ -1771,6 +1798,10 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
   /** Mirrors Classic's handler of the same name (create-loan-product-classic.component.ts). */
   setSupportedInterestRefundTypes(supportedInterestRefundTypes: StringEnumOptionData[]): void {
     this.supportedInterestRefundTypes = supportedInterestRefundTypes;
+  }
+
+  setSupportedFeeRefundTypes(supportedFeeRefundTypes: StringEnumOptionData[]): void {
+    this.supportedFeeRefundTypes = supportedFeeRefundTypes;
   }
 
   /**
@@ -2125,15 +2156,20 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
   }
 
   private interestRefundReviewRows(): ReviewRow[] {
-    if (this.supportedInterestRefundTypes.length === 0) {
-      return [];
-    }
-    return [
-      {
+    const rows: ReviewRow[] = [];
+    if (this.supportedInterestRefundTypes.length > 0) {
+      rows.push({
         label: this.reviewLabel('labels.inputs.Supported Interest Refund Types'),
         display: this.supportedInterestRefundTypes.map((refundType) => this.enumDisplay(refundType)).join(', ')
-      }
-    ];
+      });
+    }
+    if (this.supportedFeeRefundTypes.length > 0) {
+      rows.push({
+        label: this.reviewLabel('labels.inputs.Supported Fee Refund Types'),
+        display: this.supportedFeeRefundTypes.map((refundType) => this.enumDisplay(refundType)).join(', ')
+      });
+    }
+    return rows;
   }
 
   /**
@@ -2797,6 +2833,13 @@ export class LoanProductWizardComponent implements OnInit, OnChanges, AfterViewC
     this.productsService
       .createLoanProduct(this.loanProductService.loanProductPath, payload)
       .subscribe((response: any) => {
+        if (
+          this.pendingApproval.handle(response, ['/products/loan-products'], {
+            queryParams: { productType: this.loanProductService.productType.value }
+          })
+        ) {
+          return;
+        }
         this.router.navigate(
           [
             '/',

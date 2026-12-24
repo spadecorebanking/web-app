@@ -14,7 +14,7 @@
         color="primary"
         (click)="createProvisioningJournalEntries()"
         [disabled]="provisioningEntry.journalEntry"
-        *mifosxHasPermission="'CREATE_JOURNAL_ENTRY'"
+        *mifosxHasPermission="'CREATE_PROVISIONJOURNALENTRIES'"
       >
         <fa-icon icon="plus" class="m-r-10"></fa-icon>
         {{ 'labels.buttons.Create Journal Entries' | translate }}
@@ -33,7 +33,7 @@
             {{ 'labels.inputs.Created On' | translate }}
           </div>
           <div class="flex-16">
-            {{ provisioningEntry.createdDate }}
+            {{ provisioningEntry.createdDate | dateFormat }}
           </div>
           <div class="flex-18 header">
             {{ 'labels.inputs.Amount to be Reserved' | translate }}

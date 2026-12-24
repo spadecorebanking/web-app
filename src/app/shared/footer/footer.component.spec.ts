@@ -15,7 +15,6 @@ import { AlertService } from 'app/core/alert/alert.service';
 import { AuthenticationService } from 'app/core/authentication/authentication.service';
 import { Dates } from 'app/core/utils/dates';
 import { SettingsService } from 'app/settings/settings.service';
-import { SystemInfoService } from 'app/system/system-info.service';
 import { SystemService } from 'app/system/system.service';
 import { FooterComponent } from './footer.component';
 
@@ -43,7 +42,6 @@ describe('FooterComponent', () => {
         { provide: Dates, useValue: { parseDate, formatDate: () => '2026-10-10' } },
         { provide: AuthenticationService, useValue: {} },
         { provide: AlertService, useValue: { alertEvent: of() } },
-        { provide: SystemInfoService, useValue: {} },
         { provide: TranslateService, useValue: { instant: (key: string) => key } }
       ]
     })
@@ -62,5 +60,45 @@ describe('FooterComponent', () => {
     expect(component.businessDate).toBe(parsedDate);
     expect(setBusinessDate).toHaveBeenCalledWith('2026-10-10');
     expect(component.isBusinessDateDefined).toBe(true);
+  });
+
+  it.each([
+    true,
+    false
+  ])('stores the business date configuration when it is set to %s in Global Configurations', async (enabled) => {
+    const setBusinessDateConfig = jest.fn();
+
+    await TestBed.configureTestingModule({
+      imports: [FooterComponent],
+      providers: [
+        {
+          provide: SystemService,
+          useValue: {
+            getBusinessDate: () =>
+              of({ date: [
+                  2026,
+                  10,
+                  10
+                ] })
+          }
+        },
+        { provide: SettingsService, useValue: { setBusinessDate: jest.fn(), setBusinessDateConfig } },
+        { provide: Dates, useValue: { parseDate: () => new Date(2026, 9, 10), formatDate: () => '2026-10-10' } },
+        { provide: AuthenticationService, useValue: { isAuthenticated: () => false } },
+        {
+          provide: AlertService,
+          useValue: { alertEvent: of({ type: SettingsService.businessDateType + ' Set Config', enabled }) }
+        },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } }
+      ]
+    })
+      .overrideComponent(FooterComponent, { set: { template: '', imports: [] } })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(FooterComponent);
+    fixture.componentInstance.ngOnInit();
+
+    expect(setBusinessDateConfig).toHaveBeenCalledWith(`${enabled}`);
+    expect(fixture.componentInstance.isBusinessDateEnabled).toBe(enabled);
   });
 });

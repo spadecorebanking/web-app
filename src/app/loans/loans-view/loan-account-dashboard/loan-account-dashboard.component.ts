@@ -25,6 +25,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { Chart, registerables } from 'chart.js';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 import { ThemingService } from 'app/shared/theme-toggle/theming.service';
+import { chartThemeColors, withAlpha } from 'app/shared/theme-toggle/theme-colors';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 
 Chart.register(...registerables);
@@ -167,42 +168,63 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
     if (!ctx) return;
 
     const isDark = document.body.classList.contains('dark-theme');
+    const colors = chartThemeColors(isDark);
     const isPie = this.statusChartType === 'pie';
 
-    const repaidPercentage = Math.min(
-      100,
-      Math.max(0, this.totalExpected > 0 ? (this.totalRepaid / this.totalExpected) * 100 : 0)
+    const percentOfExpected = (amount: number) =>
+      Math.min(100, Math.max(0, this.totalExpected > 0 ? (amount / this.totalExpected) * 100 : 0));
+    const repaidPercentage = percentOfExpected(this.totalRepaid);
+    const overduePercentage = percentOfExpected(this.totalOverdue);
+    // Fineract splits the expected repayment into repaid, waived, written off and outstanding (overdue is part of
+    // outstanding), so a waived or written-off amount is not outstanding either
+    const waivedPercentage = percentOfExpected(this.loanData?.summary?.totalWaived || 0);
+    const writtenOffPercentage = percentOfExpected(this.loanData?.summary?.totalWrittenOff || 0);
+    const outstandingPercentage = Math.max(
+      0,
+      100 - repaidPercentage - overduePercentage - waivedPercentage - writtenOffPercentage
     );
-    const overduePercentage = Math.min(
-      100,
-      Math.max(0, this.totalExpected > 0 ? (this.totalOverdue / this.totalExpected) * 100 : 0)
-    );
-    const outstandingPercentage = Math.max(0, 100 - repaidPercentage - overduePercentage);
+
+    const parts = [
+      { label: this.translate.instant('labels.inputs.Total Repaid'), value: repaidPercentage, color: colors.success },
+      {
+        label: this.translate.instant('labels.inputs.Over Due') || 'Over Due',
+        value: overduePercentage,
+        color: colors.danger
+      },
+      {
+        label: this.translate.instant('labels.inputs.Outstanding Balance'),
+        value: outstandingPercentage,
+        color: colors.brand
+      }
+    ];
+    // Waived and Written Off show only when the loan has them
+    if (waivedPercentage > 0) {
+      parts.push({
+        label: this.translate.instant('labels.inputs.Waived'),
+        value: waivedPercentage,
+        color: colors.info
+      });
+    }
+    if (writtenOffPercentage > 0) {
+      parts.push({
+        label: this.translate.instant('labels.inputs.Written Off'),
+        value: writtenOffPercentage,
+        color: colors.text3
+      });
+    }
 
     this.statusChart = new Chart(ctx, {
       type: isPie ? 'pie' : 'doughnut',
       data: {
-        labels: [
-          this.translate.instant('labels.inputs.Total Repaid'),
-          this.translate.instant('labels.inputs.Over Due') || 'Over Due',
-          this.translate.instant('labels.inputs.Outstanding Balance')
-        ],
+        labels: parts.map((part) => part.label),
         datasets: [
           {
-            data: [
-              repaidPercentage,
-              overduePercentage,
-              outstandingPercentage
-            ],
-            backgroundColor: [
-              '#10b981',
-              '#ef4444',
-              '#2563eb'
-            ],
+            data: parts.map((part) => part.value),
+            backgroundColor: parts.map((part) => part.color),
             borderWidth: 0,
             borderColor: 'transparent',
             hoverBorderWidth: 3,
-            hoverBorderColor: isDark ? '#1e2124' : '#ffffff'
+            hoverBorderColor: colors.surface
           }
         ]
       },
@@ -215,7 +237,7 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
             position: 'bottom',
             labels: {
               padding: 20,
-              color: isDark ? '#e2e8f0' : '#475569',
+              color: colors.text2,
               font: {
                 size: 13,
                 weight: '600'
@@ -230,7 +252,7 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
                     return {
                       text: `${label}: ${value.toFixed(1)}%`,
                       fillStyle: data.datasets[0].backgroundColor[i],
-                      fontColor: isDark ? '#e2e8f0' : '#475569',
+                      fontColor: colors.text2,
                       hidden: false,
                       index: i
                     };
@@ -274,20 +296,20 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
 
                 // Draw Percentage value
                 const valFontSize = Math.round(Math.min(width, height) * 0.13);
-                c.font = `600 ${valFontSize}px 'DM Sans', sans-serif`;
+                c.font = `600 ${valFontSize}px ${colors.fontFamily}`;
                 c.textBaseline = 'bottom';
                 c.textAlign = 'center';
                 const text = `${this.progressPercentage.toFixed(1)}%`;
                 const textX = chartArea.left + width / 2;
                 const textY = chartArea.top + height / 2;
-                c.fillStyle = isDark ? '#ffffff' : '#0f172a';
+                c.fillStyle = colors.text1;
                 c.fillText(text, textX, textY - 2);
 
                 // Draw Sub-label "REPAID"
                 const labelFontSize = Math.round(Math.min(width, height) * 0.055);
-                c.font = `700 ${labelFontSize}px 'DM Sans', sans-serif`;
+                c.font = `700 ${labelFontSize}px ${colors.fontFamily}`;
                 c.textBaseline = 'top';
-                c.fillStyle = isDark ? '#94a3b8' : '#64748b';
+                c.fillStyle = colors.text3;
                 const repaidLabel = (this.translate.instant('labels.heading.Repaid') || 'REPAID').toUpperCase();
                 c.fillText(repaidLabel, textX, textY + 8);
 
@@ -310,6 +332,7 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
     if (!ctx) return;
 
     const isDark = document.body.classList.contains('dark-theme');
+    const colors = chartThemeColors(isDark);
     const isBar = this.paymentsChartType === 'bar';
 
     const repaymentSchedule = this.loanData?.repaymentSchedule?.periods || [];
@@ -333,28 +356,28 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
           {
             label: this.translate.instant('labels.inputs.Principal'),
             data: principalData,
-            backgroundColor: isBar ? '#2563eb' : isDark ? 'rgba(37, 99, 235, 0.35)' : 'rgba(37, 99, 235, 0.15)',
-            borderColor: '#2563eb',
+            backgroundColor: isBar ? colors.brand : withAlpha(colors.brand, isDark ? 0.35 : 0.15),
+            borderColor: colors.brand,
             borderWidth: isBar ? 0 : 2.5,
             borderRadius: isBar ? 4 : 0,
             fill: !isBar,
             tension: 0.3,
             pointRadius: labels.length > 20 ? 0 : 3.5,
             pointHoverRadius: 5.5,
-            pointBackgroundColor: '#2563eb'
+            pointBackgroundColor: colors.brand
           },
           {
             label: this.translate.instant('labels.inputs.Interest'),
             data: interestData,
-            backgroundColor: isBar ? '#f59e0b' : isDark ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.12)',
-            borderColor: '#f59e0b',
+            backgroundColor: isBar ? colors.warning : withAlpha(colors.warning, isDark ? 0.25 : 0.12),
+            borderColor: colors.warning,
             borderWidth: isBar ? 0 : 2.5,
             borderRadius: isBar ? 4 : 0,
             fill: !isBar,
             tension: 0.3,
             pointRadius: labels.length > 20 ? 0 : 3.5,
             pointHoverRadius: 5.5,
-            pointBackgroundColor: '#f59e0b'
+            pointBackgroundColor: colors.warning
           }
         ]
       },
@@ -372,7 +395,7 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
               usePointStyle: true,
               pointStyle: 'circle',
               padding: 15,
-              color: isDark ? '#e2e8f0' : '#334155',
+              color: colors.text2,
               font: {
                 size: 13,
                 weight: '600'
@@ -405,7 +428,7 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
               display: false
             },
             ticks: {
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: colors.text3,
               font: {
                 size: 10
               },
@@ -422,7 +445,7 @@ export class LoanAccountDashboardComponent implements OnInit, AfterViewInit, OnD
               color: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)'
             },
             ticks: {
-              color: isDark ? '#94a3b8' : '#64748b',
+              color: colors.text3,
               font: {
                 size: 11
               }

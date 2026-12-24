@@ -43,9 +43,22 @@ export const BRANDING_API_PATH = '/branding';
  * Every `primary` scores >= 4.5:1 against white, because the Sass palette pairs
  * hue 500 with a white contrast colour. `yellow` is therefore a dark gold: a
  * bright yellow cannot carry white label text without failing WCAG AA.
+ *
+ * In dark mode the roles swap: `light` becomes the primary (see
+ * `$dark-primary-palette` in `_material-palette.scss`), because a saturated
+ * mid-tone vibrates and loses contrast on near-black surfaces. Every `light`
+ * therefore has to score >= 4.5:1 on the dark card surface and carry dark
+ * label text; `theme.model.spec.ts` checks both for every preset.
+ *
+ * Spade (first, and the default) uses the Spade Core Banking brand purple
+ * shared by the customer portal and the public website: `#6155f5` as the
+ * primary, `#9d97ff` (brand-400) for dark mode, `#4035c4` (brand-700) as the
+ * deep tone. Blue, the upstream Mifos default, stays selectable so a tenant
+ * that already chose it keeps its colour.
  */
 export const PRIMARY_COLOR_THEMES: Theme[] = [
-  { id: 'blue', name: 'Blue', primary: '#1074b9', light: '#5ba2ec', dark: '#004989', isDefault: true },
+  { id: 'spade', name: 'Spade', primary: '#6155f5', light: '#9d97ff', dark: '#4035c4', isDefault: true },
+  { id: 'blue', name: 'Blue', primary: '#1074b9', light: '#5ba2ec', dark: '#004989' },
   { id: 'green', name: 'Green', primary: '#2e7d32', light: '#7cc47f', dark: '#1b5e20' },
   { id: 'light-green', name: 'Light Green', primary: '#5a7d0c', light: '#c5e1a5', dark: '#3d5600' },
   { id: 'purple', name: 'Purple', primary: '#6a1b9a', light: '#c3a0ea', dark: '#4a148c' },

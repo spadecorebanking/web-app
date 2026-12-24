@@ -7,9 +7,19 @@
  */
 
 /** Angular Imports */
-import { ChangeDetectionStrategy, Component, OnInit, Input, OnChanges, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  OnInit,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  inject
+} from '@angular/core';
 // import { FormControl } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import {
   MatTableDataSource,
   MatTable,
@@ -36,6 +46,7 @@ import { SettingsService } from 'app/settings/settings.service';
 import { Dates } from 'app/core/utils/dates';
 import { ActivatedRoute } from '@angular/router';
 import { MatIconButton } from '@angular/material/button';
+import { MatTooltip } from '@angular/material/tooltip';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { MatDivider } from '@angular/material/divider';
 import { MatStepperPrevious, MatStepperNext } from '@angular/material/stepper';
@@ -44,6 +55,8 @@ import { FormatNumberPipe } from '../../../pipes/format-number.pipe';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 import { TranslateService } from '@ngx-translate/core';
 import { LoanCharge } from 'app/loans/models/loan-charge.model';
+import { isDownPaymentCharge } from 'app/products/charges/models/charge.model';
+import { LoanProducts } from 'app/products/loan-products/loan-products';
 
 /**
  * Recurring Deposit Account Charges Step
@@ -70,7 +83,8 @@ import { LoanCharge } from 'app/loans/models/loan-charge.model';
     MatStepperPrevious,
     MatStepperNext,
     DateFormatPipe,
-    FormatNumberPipe
+    FormatNumberPipe,
+    MatTooltip
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -80,6 +94,7 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
   private route = inject(ActivatedRoute);
   private settingsService = inject(SettingsService);
   private translateService = inject(TranslateService);
+  private cdr = inject(ChangeDetectorRef);
 
   // @Input loansAccountProductTemplate: LoansAccountProductTemplate
   @Input() loansAccountProductTemplate: any;
@@ -91,6 +106,8 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
   @Input() activeClientMembers?: any;
   // returns the chosen savings account linked to the loan account
   @Input() loansSavingsAccountLinked: any;
+  /** `enableDownPayment` of this loan from the Terms step; `undefined` when the product has no down payment. */
+  @Input() loanEnableDownPayment?: boolean;
 
   /** Charges Data */
   chargeData: any;
@@ -132,6 +149,8 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
   ];
   /** Component is pristine if there has been no changes by user interaction */
   pristine = true;
+  /** The edit charge dialog while it is open. */
+  private chargeDialogRef?: MatDialogRef<FormDialogComponent>;
   /** Check if value of collateral added  is more than principal amount */
   isCollateralSufficient = false;
   /** Total value of all collateral added to a loan */
@@ -146,10 +165,81 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
    */
   constructor() {
     this.loanId = this.route.snapshot.params['loanId'];
+    // The dialog stays open on browser Back until the unsaved-changes guard decides; close it once the page is left.
+    inject(DestroyRef).onDestroy(() => this.chargeDialogRef?.close());
   }
 
   ngOnInit() {
     if (this.loansAccountTemplate && this.loansAccountTemplate.charges) {
+      this.chargesDataSource =
+        this.loansAccountTemplate.charges
+          .filter((loanCharge: LoanCharge) => this.downPaymentChargesAllowed || !isDownPaymentCharge(loanCharge))
+          .map((loanCharge: LoanCharge) => {
+            const amount = this.isPercentageCharge(loanCharge) ? loanCharge.percentage : loanCharge.amount;
+            return {
+              ...loanCharge,
+              amount,
+              id: loanCharge.id,
+              chargeId: loanCharge.chargeId
+            };
+          }) || [];
+    }
+    this.dataSource = new MatTableDataSource<any>(this.activeClientMembers);
+  }
+
+  /**
+   * Executes on change of input values
+   */
+  ngOnChanges(changes: SimpleChanges = {}) {
+    if (this.loansAccountProductTemplate) {
+      this.loanPurposeOptions = this.loansAccountProductTemplate.loanPurposeOptions;
+      this.chargeData = this.loansAccountProductTemplate.chargeOptions;
+      // filter chargeData to have charges that have chargePaymentMode not 'Account Transfer' if no savings account is linked
+      const hasLinkedGSIMAccount = this.loansAccountTemplate?.gsimData?.groupId != null;
+      if (!this.loansSavingsAccountLinked && !hasLinkedGSIMAccount) {
+        this.chargeData = this.chargeData.filter(
+          (charge: any) => charge.chargePaymentMode?.value != 'Account transfer'
+        );
+      }
+      if (!this.downPaymentChargesAllowed) {
+        this.chargeData = this.chargeData.filter((charge: any) => !isDownPaymentCharge(charge));
+      }
+      if (this.loansAccountProductTemplate.overdueCharges) {
+        this.overDueChargesDataSource = this.loansAccountProductTemplate.overdueCharges;
+      }
+      // Only a new template re-seeds the table: any other input (form validity, which follows this step's
+      // own `pristine`, or the down payment toggle) would otherwise drop the user's charge edits.
+      if ('loansAccountProductTemplate' in changes || 'loansAccountTemplate' in changes) {
+        this.seedCharges();
+      }
+      this.removeUnsupportedDownPaymentCharges();
+    }
+  }
+
+  /** Fineract rejects a down payment fee unless this loan has down payment enabled and a Progressive schedule. */
+  private get downPaymentChargesAllowed(): boolean {
+    return (
+      this.loanEnableDownPayment !== false &&
+      LoanProducts.supportsDownPaymentCharges(
+        this.loansAccountProductTemplate?.product?.enableDownPayment,
+        this.loansAccountProductTemplate?.loanScheduleType?.code
+      )
+    );
+  }
+
+  private seedCharges() {
+    const isModification = this.loanId != null;
+    if (
+      this.loansAccountProductTemplate.charges &&
+      this.loansAccountProductTemplate.charges.length > 0 &&
+      this.chargesDataSource.length === 0
+    ) {
+      this.chargesDataSource =
+        this.loansAccountProductTemplate.charges.map((charge: any) => ({
+          ...charge,
+          chargeId: charge.chargeId || charge.id
+        })) || [];
+    } else if (isModification && this.loansAccountTemplate && this.loansAccountTemplate.charges) {
       this.chargesDataSource =
         this.loansAccountTemplate.charges.map((loanCharge: LoanCharge) => {
           const amount = this.isPercentageCharge(loanCharge) ? loanCharge.percentage : loanCharge.amount;
@@ -161,50 +251,14 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
           };
         }) || [];
     }
-    this.dataSource = new MatTableDataSource<any>(this.activeClientMembers);
   }
 
-  /**
-   * Executes on change of input values
-   */
-  ngOnChanges() {
-    if (this.loansAccountProductTemplate) {
-      this.loanPurposeOptions = this.loansAccountProductTemplate.loanPurposeOptions;
-      this.chargeData = this.loansAccountProductTemplate.chargeOptions;
-      // filter chargeData to have charges that have chargePaymentMode not 'Account Transfer' if no savings account is linked
-      const hasLinkedGSIMAccount = this.loansAccountTemplate?.gsimData?.groupId != null;
-      if (!this.loansSavingsAccountLinked && !hasLinkedGSIMAccount) {
-        this.chargeData = this.chargeData.filter(
-          (charge: any) => charge.chargePaymentMode?.value != 'Account transfer'
-        );
-      }
-      if (this.loansAccountProductTemplate.overdueCharges) {
-        this.overDueChargesDataSource = this.loansAccountProductTemplate.overdueCharges;
-      }
-      const isModification = this.loanId != null;
-      if (
-        this.loansAccountProductTemplate.charges &&
-        this.loansAccountProductTemplate.charges.length > 0 &&
-        this.chargesDataSource.length === 0
-      ) {
-        this.chargesDataSource =
-          this.loansAccountProductTemplate.charges.map((charge: any) => ({
-            ...charge,
-            chargeId: charge.chargeId || charge.id
-          })) || [];
-      } else if (isModification && this.loansAccountTemplate && this.loansAccountTemplate.charges) {
-        this.chargesDataSource =
-          this.loansAccountTemplate.charges.map((loanCharge: LoanCharge) => {
-            const amount = this.isPercentageCharge(loanCharge) ? loanCharge.percentage : loanCharge.amount;
-            return {
-              ...loanCharge,
-              amount,
-              id: loanCharge.id,
-              chargeId: loanCharge.chargeId
-            };
-          }) || [];
-      }
+  private removeUnsupportedDownPaymentCharges() {
+    if (this.downPaymentChargesAllowed || !this.chargesDataSource.some((charge) => isDownPaymentCharge(charge))) {
+      return;
     }
+    this.chargesDataSource = this.chargesDataSource.filter((charge) => !isDownPaymentCharge(charge));
+    this.pristine = false;
   }
 
   /**
@@ -243,12 +297,13 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
       layout: { addButtonText: 'Confirm' },
       formfields: formfields
     };
-    const editNoteDialogRef = this.dialog.open(FormDialogComponent, { data });
+    const editNoteDialogRef = this.openChargeDialog(data);
     editNoteDialogRef.afterClosed().subscribe((response: any) => {
       if (response?.data) {
         const newCharge = { ...charge, amount: response.data.value.amount };
         this.chargesDataSource.splice(this.chargesDataSource.indexOf(charge), 1, newCharge);
         this.chargesDataSource = this.chargesDataSource.concat([]);
+        this.cdr.markForCheck();
       }
     });
     this.pristine = false;
@@ -277,7 +332,7 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
       layout: { addButtonText: 'Confirm' },
       formfields: formfields
     };
-    const editNoteDialogRef = this.dialog.open(FormDialogComponent, { data });
+    const editNoteDialogRef = this.openChargeDialog(data);
     editNoteDialogRef.afterClosed().subscribe((response: any) => {
       if (response?.data) {
         let newCharge: any;
@@ -294,6 +349,7 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
         }
         this.chargesDataSource.splice(this.chargesDataSource.indexOf(charge), 1, newCharge);
         this.chargesDataSource = this.chargesDataSource.concat([]);
+        this.cdr.markForCheck();
       }
     });
     this.pristine = false;
@@ -318,12 +374,13 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
       layout: { addButtonText: 'Confirm' },
       formfields: formfields
     };
-    const editNoteDialogRef = this.dialog.open(FormDialogComponent, { data });
+    const editNoteDialogRef = this.openChargeDialog(data);
     editNoteDialogRef.afterClosed().subscribe((response: any) => {
       if (response?.data) {
         const newCharge = { ...charge, feeInterval: response.data.value.feeInterval };
         this.chargesDataSource.splice(this.chargesDataSource.indexOf(charge), 1, newCharge);
         this.chargesDataSource = this.chargesDataSource.concat([]);
+        this.cdr.markForCheck();
       }
     });
     this.pristine = false;
@@ -342,6 +399,7 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
         this.chargesDataSource.splice(this.chargesDataSource.indexOf(charge), 1);
         this.chargesDataSource = this.chargesDataSource.concat([]);
         this.pristine = false;
+        this.cdr.markForCheck();
       }
     });
   }
@@ -398,5 +456,24 @@ export class LoansAccountChargesStepComponent implements OnInit, OnChanges {
 
   private isPercentageCharge(loanCharge: LoanCharge): boolean {
     return loanCharge.chargeCalculationType.code.includes('.percent.');
+  }
+
+  /**
+   * True while an edit charge dialog is open with a changed value that is not confirmed yet.
+   */
+  hasChargeDraft(): boolean {
+    return !!this.chargeDialogRef?.componentInstance?.form?.dirty;
+  }
+
+  /** Opens an edit charge dialog and keeps track of it while it is open. */
+  private openChargeDialog(data: any): MatDialogRef<FormDialogComponent> {
+    const dialogRef = this.dialog.open(FormDialogComponent, { data, closeOnNavigation: false });
+    this.chargeDialogRef = dialogRef;
+    dialogRef.afterClosed().subscribe(() => {
+      if (this.chargeDialogRef === dialogRef) {
+        this.chargeDialogRef = undefined;
+      }
+    });
+    return dialogRef;
   }
 }

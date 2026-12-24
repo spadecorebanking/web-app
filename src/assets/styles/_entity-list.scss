@@ -24,25 +24,28 @@
   // Sourced from the app's real Material primary palette (src/theme/_material-palette.scss)
   // and the shared status/neutral colours (src/assets/styles/_colours.scss) instead of an
   // invented one-off scale — kept in sync with loans.component.scss's identical tokens.
+  // Spade: neutrals and statuses follow the Spade tokens (src/theme/_spade.scss), which
+  // resolve per theme; brand tints use color-mix(), because Sass rgba() on a var()
+  // emitted invalid CSS and the tints never rendered. Old values remain as fallbacks.
   :host {
     --loan-blue-700: #{map.get(palette.$primary-palette, 500)};
     --loan-blue-600: #{map.get(palette.$primary-palette, 700)};
-    --loan-blue-100: #{rgba(map.get(palette.$primary-palette, 500), 25%)};
-    --loan-blue-50: #{rgba(map.get(palette.$primary-palette, 500), 10%)};
-    --loan-blue-20: #{rgba(map.get(palette.$primary-palette, 500), 6%)};
-    --loan-surface: #{$white};
-    --loan-surface-alt: #{$light-grey};
-    --loan-surface-h: #{rgba(map.get(palette.$primary-palette, 500), 5%)};
-    --loan-border: #{$mid-grey};
-    --loan-text-1: #{$dark-grey};
-    --loan-text-2: #{rgba($dark-grey, 70%)};
-    --loan-text-3: #{rgba($dark-grey, 45%)};
-    --loan-paid: #{$status-active};
-    --loan-paid-bg: #{rgba($status-active, 12%)};
-    --loan-partial: #{$status-pending};
-    --loan-partial-bg: #{rgba($status-pending, 12%)};
-    --loan-alert: #{$msg-danger};
-    --loan-alert-bg: #{rgba($msg-danger, 12%)};
+    --loan-blue-100: color-mix(in srgb, var(--brand-primary-500) 25%, transparent);
+    --loan-blue-50: color-mix(in srgb, var(--brand-primary-500) 10%, transparent);
+    --loan-blue-20: color-mix(in srgb, var(--brand-primary-500) 6%, transparent);
+    --loan-surface: var(--spade-surface, #{$white});
+    --loan-surface-alt: var(--spade-surface-sunken, #{$light-grey});
+    --loan-surface-h: color-mix(in srgb, var(--brand-primary-500) 5%, transparent);
+    --loan-border: var(--spade-line, #{$mid-grey});
+    --loan-text-1: var(--spade-text-1, #{$dark-grey});
+    --loan-text-2: var(--spade-text-2, #{rgba($dark-grey, 70%)});
+    --loan-text-3: var(--spade-text-3, #{rgba($dark-grey, 45%)});
+    --loan-paid: var(--spade-success, #{$status-active});
+    --loan-paid-bg: var(--spade-success-soft, #{rgba($status-active, 12%)});
+    --loan-partial: var(--spade-warning, #{$status-pending});
+    --loan-partial-bg: var(--spade-warning-soft, #{rgba($status-pending, 12%)});
+    --loan-alert: var(--spade-danger, #{$msg-danger});
+    --loan-alert-bg: var(--spade-danger-soft, #{rgba($msg-danger, 12%)});
     --loan-violet: #{$amethyst};
     --loan-btn-primary-bg: #{map.get(palette.$primary-palette, 500)};
     --loan-btn-primary-bg-h: #{map.get(palette.$primary-palette, 700)};
@@ -53,22 +56,22 @@
   :host-context(.dark-theme) {
     --loan-blue-700: #{map.get(palette.$primary-palette, 100)};
     --loan-blue-600: #{map.get(palette.$primary-palette, 500)};
-    --loan-blue-100: #{rgba(map.get(palette.$primary-palette, 100), 30%)};
-    --loan-blue-50: #{rgba(map.get(palette.$primary-palette, 100), 16%)};
-    --loan-blue-20: #{rgba(map.get(palette.$primary-palette, 100), 10%)};
-    --loan-surface: #2c2f36;
-    --loan-surface-alt: #23262c;
+    --loan-blue-100: color-mix(in srgb, var(--brand-primary-100) 30%, transparent);
+    --loan-blue-50: color-mix(in srgb, var(--brand-primary-100) 16%, transparent);
+    --loan-blue-20: color-mix(in srgb, var(--brand-primary-100) 10%, transparent);
+    --loan-surface: var(--spade-surface, #2c2f36);
+    --loan-surface-alt: var(--spade-surface-sunken, #23262c);
     --loan-surface-h: rgb(255 255 255 / 4%);
-    --loan-border: rgb(255 255 255 / 12%);
-    --loan-text-1: rgb(255 255 255 / 87%);
-    --loan-text-2: rgb(255 255 255 / 60%);
-    --loan-text-3: rgb(255 255 255 / 38%);
-    --loan-paid: #{$status-active};
-    --loan-paid-bg: #{rgba($status-active, 20%)};
-    --loan-partial: #{$status-pending};
-    --loan-partial-bg: #{rgba($status-pending, 20%)};
-    --loan-alert: #{$msg-danger};
-    --loan-alert-bg: #{rgba($msg-danger, 20%)};
+    --loan-border: var(--spade-line, rgb(255 255 255 / 12%));
+    --loan-text-1: var(--spade-text-1, rgb(255 255 255 / 87%));
+    --loan-text-2: var(--spade-text-2, rgb(255 255 255 / 60%));
+    --loan-text-3: var(--spade-text-3, rgb(255 255 255 / 38%));
+    --loan-paid: var(--spade-success, #{$status-active});
+    --loan-paid-bg: var(--spade-success-soft, #{rgba($status-active, 20%)});
+    --loan-partial: var(--spade-warning, #{$status-pending});
+    --loan-partial-bg: var(--spade-warning-soft, #{rgba($status-pending, 20%)});
+    --loan-alert: var(--spade-danger, #{$msg-danger});
+    --loan-alert-bg: var(--spade-danger-soft, #{rgba($msg-danger, 20%)});
     --loan-violet: #{$amethyst};
 
     // Solid mid blue keeps white button text readable on the dark surface
@@ -230,6 +233,13 @@
 
   .switch.on::after {
     left: 16px;
+  }
+
+  .search-hint {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 12px;
+    color: var(--loan-text-2);
   }
 
   .count-badge {
@@ -611,21 +621,24 @@
   }
 
   /* ── Empty state ──────────────────────────────────────────── */
-  .empty-state {
+  .empty-state,
+  .query-hint {
     padding: 60px 24px;
     text-align: center;
     color: var(--loan-text-3);
     background: var(--loan-surface);
   }
 
-  .empty-state svg {
+  .empty-state svg,
+  .query-hint svg {
     width: 48px;
     height: 48px;
     opacity: 0.4;
     margin-bottom: 12px;
   }
 
-  .empty-state h4 {
+  .empty-state h4,
+  .query-hint h4 {
     color: var(--loan-text-2);
     font-size: 14px;
     font-weight: 600;

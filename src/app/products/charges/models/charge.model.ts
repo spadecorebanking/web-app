@@ -27,7 +27,11 @@ export interface Charge {
   chargePaymentMode: OptionData;
   feeInterval?: number;
   feeFrequency?: OptionData;
-  feeOnMonthDay?: number[];
+  feeOnMonthDay?: string | number[];
+  minCap?: number;
+  maxCap?: number;
+  taxGroup?: { id: number; name: string };
+  incomeOrLiabilityAccount?: { id: number; name: string; glCode?: string };
   paymentTypeOptions?: PaymentTypeOption;
 }
 
@@ -57,4 +61,24 @@ export enum ChargeAppliesToCode {
   ChargepaymentmodeAccounttransfer = 'chargepaymentmode.accounttransfer',
   ChargepaymentmodeRegular = 'chargepaymentmode.regular',
   FeeFrequencyperiodFrequencyTypeMonths = 'feeFrequencyperiodFrequencyType.months'
+}
+
+export const DOWN_PAYMENT_CHARGE_TIME_TYPE_ID = 17;
+
+/** Fineract accepts only Flat and % Amount (of the down payment amount) for a down payment fee. */
+export const DOWN_PAYMENT_CHARGE_CALCULATION_TYPE_IDS = [
+  1,
+  2
+];
+
+export function isDownPaymentCharge(charge: { chargeTimeType?: { id?: number } } | null | undefined): boolean {
+  return charge?.chargeTimeType?.id === DOWN_PAYMENT_CHARGE_TIME_TYPE_ID;
+}
+
+/**
+ * True for a down payment fee that is not Flat, i.e. % Amount or not chosen yet:
+ * its percentage applies to the down payment amount, not to the disbursed amount.
+ */
+export function isDownPaymentPercentageCharge(chargeTimeType: unknown, chargeCalculationType: unknown): boolean {
+  return chargeTimeType === DOWN_PAYMENT_CHARGE_TIME_TYPE_ID && chargeCalculationType !== 1;
 }

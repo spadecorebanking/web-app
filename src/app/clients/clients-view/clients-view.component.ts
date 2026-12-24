@@ -44,9 +44,19 @@ import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
 import { formatTabLabel } from 'app/shared/utils/format-tab-label.util';
 import { AccountHeaderComponent } from 'app/shared/account-header/account-header.component';
 import { ClientScreeningService } from '../services/client-screening.service';
+import { InvestmentAccessService } from 'app/products/investment-products/investment-access.service';
+
+import { LegalFiguresScope, apiTargetOf } from './legal-figures/legal-figures-scope';
+import { ClientFileCompleteness } from './economic-activity/client-file-completeness.scope';
+import { ClientFileCompletenessComponent } from './economic-activity/client-file-completeness.component';
+import { legalFigureCompanyId } from './legal-figures/legal-figures.guard';
 
 @Component({
   selector: 'mifosx-clients-view',
+  providers: [
+    LegalFiguresScope,
+    ClientFileCompleteness
+  ],
   templateUrl: './clients-view.component.html',
   styleUrls: ['./clients-view.component.scss'],
   imports: [
@@ -69,7 +79,8 @@ import { ClientScreeningService } from '../services/client-screening.service';
     MatTabNavPanel,
     RouterOutlet,
     DateFormatPipe,
-    StatusLookupPipe
+    StatusLookupPipe,
+    ClientFileCompletenessComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -132,6 +143,16 @@ export class ClientsViewComponent implements OnInit {
   dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
   private clientScreeningService = inject(ClientScreeningService);
+  private investmentAccess = inject(InvestmentAccessService);
+  readonly canViewInvestmentContracting = this.investmentAccess.has('READ_INVESTMENT_APPLICATION', false);
+  /** Quote-only simulation needs product discovery and simulation access; balances are checked separately. */
+  readonly canSimulateInvestment =
+    this.investmentAccess.has('READ_INVESTMENT_SIMULATION') &&
+    this.investmentAccess.has('READ_INVESTMENT_PRODUCT_POLICY') &&
+    this.investmentAccess.has('READ_FIXEDDEPOSITPRODUCT');
+
+  readonly legalFigures = inject(LegalFiguresScope);
+  readonly fileCompleteness = inject(ClientFileCompleteness);
 
   clientViewData: any;
   clientDatatables: any;
@@ -143,6 +164,12 @@ export class ClientsViewComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((data: { clientViewData: any; clientTemplateData: any; clientDatatables: any }) => {
         this.clientViewData = data.clientViewData;
+        this.fileCompleteness.setClient(data.clientViewData?.id);
+        this.legalFigures.setCompany(
+          legalFigureCompanyId(data.clientViewData),
+          data.clientViewData?.displayName ?? '',
+          apiTargetOf(data.clientViewData)
+        );
         this.clientDatatables = this.filterDatatablesByClientSubtype(
           data.clientDatatables,
           data.clientViewData?.legalForm?.id

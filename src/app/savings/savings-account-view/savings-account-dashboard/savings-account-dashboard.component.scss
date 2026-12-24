@@ -8,6 +8,15 @@
 
 // ────────────────────────────────────────────────────────
 // Savings Account Dashboard — Premium Teal/Emerald theme
+// Spade: colours read the --spade-* roles from src/theme/_spade.scss, with
+// the original literal kept as the var() fallback. The roles switch with the
+// theme, so the light rules already resolve correctly in dark mode; the dark
+// block below only differs where the layout wants a different role (raised
+// card headers). The hero card is a brand gradient so it follows Spade and any
+// tenant brand; its text stays white (brand-500 on white text is 5.09:1). KPI
+// accents use status roles: deposits = success, withdrawals = danger, and
+// interest = info, since the old violet would sit next to Spade purple.
+// See docs/spade-theme.md.
 // ────────────────────────────────────────────────────────
 
 .savings-dashboard {
@@ -22,11 +31,16 @@
   align-items: center;
   padding: 24px 32px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #2563eb 0%, #1e3a5f 50%, #0f172a 100%);
+  background: linear-gradient(
+    135deg,
+    var(--brand-primary-500, #2563eb) 0%,
+    var(--brand-primary-700, #1e3a5f) 50%,
+    #18181b 100%
+  );
   color: #fff;
   margin-bottom: 16px;
   box-shadow:
-    0 4px 20px rgb(37 99 235 / 25%),
+    0 4px 20px color-mix(in srgb, var(--brand-primary-500, #2563eb) 25%, transparent),
     inset 0 1px 0 rgb(255 255 255 / 10%);
   position: relative;
   overflow: hidden;
@@ -162,19 +176,19 @@
   }
 
   &.kpi-balance::after {
-    background: #2563eb;
+    background: var(--spade-brand, #2563eb);
   }
 
   &.kpi-deposits::after {
-    background: #0ea5e9;
+    background: var(--spade-success, #0ea5e9);
   }
 
   &.kpi-withdrawals::after {
-    background: #f43f5e;
+    background: var(--spade-danger, #f43f5e);
   }
 
   &.kpi-interest::after {
-    background: #8b5cf6;
+    background: var(--spade-info, #8b5cf6);
   }
 
   &.kpi-balance:hover::after,
@@ -196,23 +210,39 @@
   flex-shrink: 0;
 
   &.balance-icon {
-    background: linear-gradient(135deg, rgb(37 99 235 / 12%), rgb(37 99 235 / 3%));
-    color: #2563eb;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--spade-brand, #2563eb) 12%, transparent),
+      color-mix(in srgb, var(--spade-brand, #2563eb) 3%, transparent)
+    );
+    color: var(--spade-brand, #2563eb);
   }
 
   &.deposits-icon {
-    background: linear-gradient(135deg, rgb(14 165 233 / 12%), rgb(14 165 233 / 3%));
-    color: #0ea5e9;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--spade-success, #0ea5e9) 12%, transparent),
+      color-mix(in srgb, var(--spade-success, #0ea5e9) 3%, transparent)
+    );
+    color: var(--spade-success, #0ea5e9);
   }
 
   &.withdrawals-icon {
-    background: linear-gradient(135deg, rgb(244 63 94 / 12%), rgb(244 63 94 / 3%));
-    color: #f43f5e;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--spade-danger, #f43f5e) 12%, transparent),
+      color-mix(in srgb, var(--spade-danger, #f43f5e) 3%, transparent)
+    );
+    color: var(--spade-danger, #f43f5e);
   }
 
   &.interest-icon {
-    background: linear-gradient(135deg, rgb(139 92 246 / 12%), rgb(139 92 246 / 3%));
-    color: #8b5cf6;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--spade-info, #8b5cf6) 12%, transparent),
+      color-mix(in srgb, var(--spade-info, #8b5cf6) 3%, transparent)
+    );
+    color: var(--spade-info, #8b5cf6);
   }
 }
 
@@ -226,7 +256,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #94a3b8;
+  color: var(--spade-text-3, #94a3b8);
   margin-bottom: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -236,7 +266,7 @@
 .kpi-value {
   font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--spade-text-1, #0f172a);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
@@ -255,16 +285,16 @@
 
 // ─── Dashboard Cards ────────────────────────────────────
 .dashboard-card {
-  background: #fff;
-  border: 1px solid rgb(0 0 0 / 6%);
+  background: var(--spade-surface, #fff);
+  border: 1px solid var(--spade-line, rgb(0 0 0 / 6%));
   border-radius: 12px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 3%);
   overflow: hidden;
 
   mat-card-header {
     padding: 14px 18px;
-    border-bottom: 1px solid rgb(0 0 0 / 5%);
-    background: linear-gradient(180deg, #fafbfc 0%, #fff 100%);
+    border-bottom: 1px solid var(--spade-line, rgb(0 0 0 / 5%));
+    background: var(--spade-surface, #fff);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -272,7 +302,7 @@
     mat-card-title {
       font-size: 13px;
       font-weight: 700;
-      color: #1e293b;
+      color: var(--spade-text-1, #1e293b);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -285,8 +315,8 @@
   .chart-type-segmented-control {
     display: inline-flex;
     align-items: center;
-    background: #fff;
-    border: 1px solid #cbd5e1;
+    background: var(--spade-surface, #fff);
+    border: 1px solid var(--spade-line-strong, #cbd5e1);
     border-radius: 6px;
     overflow: hidden;
     height: 32px;
@@ -298,7 +328,7 @@
       background: transparent;
       border: none;
       border-radius: 4px;
-      color: #64748b;
+      color: var(--spade-text-2, #64748b);
       height: 26px;
       min-width: 32px;
       padding: 0 8px;
@@ -309,7 +339,7 @@
       transition: all 0.15s ease-in-out;
 
       &:focus-visible {
-        outline: 2px solid #1976d2;
+        outline: 2px solid var(--spade-brand, #1976d2);
         outline-offset: 2px;
       }
 
@@ -326,20 +356,20 @@
       }
 
       &:hover:not(.active) {
-        background: #f1f5f9;
-        color: #1e293b;
+        background: var(--spade-muted, #f1f5f9);
+        color: var(--spade-text-1, #1e293b);
       }
 
       &.active {
-        background-color: #1976d2 !important;
-        color: #fff !important;
+        background-color: var(--spade-brand, #1976d2) !important;
+        color: var(--spade-on-brand, #fff) !important;
 
         .chart-symbol-svg {
-          stroke: #fff !important;
+          stroke: var(--spade-on-brand, #fff) !important;
         }
 
         .chart-symbol-icon {
-          color: #fff !important;
+          color: var(--spade-on-brand, #fff) !important;
         }
       }
     }
@@ -347,12 +377,12 @@
 
   mat-card-content {
     padding: 16px 18px;
-    background: #fff;
+    background: var(--spade-surface, #fff);
   }
 }
 
 .card-title-icon {
-  color: #2563eb;
+  color: var(--spade-brand, #2563eb);
   font-size: 13px;
 }
 
@@ -372,7 +402,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    color: #94a3b8;
+    color: var(--spade-text-3, #94a3b8);
     font-size: 13px;
     text-align: center;
     font-weight: 500;
@@ -397,66 +427,71 @@
 // ─── Dark Theme Styles ──────────────────────────────────
 :host-context(.dark-theme) {
   .account-hero-card {
-    background: linear-gradient(135deg, #1e3a8a 0%, #172554 50%, #0f172a 100%);
+    background: linear-gradient(
+      135deg,
+      var(--brand-primary-700, #1e3a8a) 0%,
+      color-mix(in srgb, var(--brand-primary-700, #172554) 40%, #0b0b0d) 50%,
+      var(--spade-sunken, #0f172a) 100%
+    );
     border: 1px solid rgb(255 255 255 / 10%);
     box-shadow: 0 4px 20px rgb(0 0 0 / 40%);
   }
 
   .kpi-tile {
-    background: #1e2124;
-    border-color: rgb(255 255 255 / 8%);
+    background: var(--spade-surface, #1e2124);
+    border-color: var(--spade-line, rgb(255 255 255 / 8%));
 
     &:hover {
       box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
     }
 
     .kpi-value {
-      color: #fff;
+      color: var(--spade-text-1, #fff);
     }
   }
 
   .dashboard-card {
-    background: #1e2124;
-    border-color: rgb(255 255 255 / 8%);
+    background: var(--spade-surface, #1e2124);
+    border-color: var(--spade-line, rgb(255 255 255 / 8%));
 
     mat-card-header {
-      background: #25282c;
-      border-bottom: 1px solid rgb(255 255 255 / 8%);
+      background: var(--spade-raised, #25282c);
+      border-bottom: 1px solid var(--spade-line, rgb(255 255 255 / 8%));
 
       mat-card-title {
-        color: #fff;
+        color: var(--spade-text-1, #fff);
       }
     }
 
     .chart-type-segmented-control {
-      background: #25282c !important;
-      border-color: rgb(255 255 255 / 15%) !important;
+      background: var(--spade-raised, #25282c) !important;
+      border-color: var(--spade-line-strong, rgb(255 255 255 / 15%)) !important;
 
       .segment-btn {
-        color: #94a3b8 !important;
+        color: var(--spade-text-2, #94a3b8) !important;
 
         &:focus-visible {
-          outline-color: #60a5fa !important;
+          outline-color: var(--spade-brand, #60a5fa) !important;
         }
 
         &:hover:not(.active) {
-          background: #373e48 !important;
-          color: #fff !important;
+          background: var(--spade-muted, #373e48) !important;
+          color: var(--spade-text-1, #fff) !important;
         }
 
         &.active {
-          background-color: #1976d2 !important;
-          color: #fff !important;
+          background-color: var(--spade-brand, #1976d2) !important;
+          color: var(--spade-on-brand, #fff) !important;
         }
       }
     }
 
     mat-card-content {
-      background: #1e2124;
+      background: var(--spade-surface, #1e2124);
     }
 
     .chart-container .no-data-message {
-      color: #64748b;
+      color: var(--spade-text-3, #64748b);
     }
   }
 }

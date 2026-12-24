@@ -71,6 +71,12 @@
                       ({{ loanDetailsData.clientAccountNo || loanDetailsData.group?.accountNo }})
                     </td>
                   </tr>
+                  @if (loanDetailsData.clientName && loanDetailsData.group?.name) {
+                    <tr>
+                      <td>{{ 'labels.text.Group' | translate }} {{ 'labels.inputs.name' | translate }}:</td>
+                      <td>{{ loanDetailsData.group.name }} ({{ loanDetailsData.group.accountNo }})</td>
+                    </tr>
+                  }
                   @if (loanDetailsData.clientOfficeName || loanDetailsData.officeName) {
                     <tr>
                       <td>{{ 'labels.inputs.Office' | translate }}:</td>
@@ -119,7 +125,7 @@
                     @if (loanDetailsData.delinquent && loanDetailsData.delinquent.pastDueDays > 0) {
                       <tr>
                         <td>{{ 'labels.inputs.Past Due Days' | translate }} :</td>
-                        <td>{{ loanDetailsData?.delinquent.pastDueDays | formatNumber }}</td>
+                        <td>{{ loanDetailsData?.delinquent.pastDueDays | formatNumber: '' : 0 }}</td>
                       </tr>
                     }
                     @if (
@@ -129,7 +135,7 @@
                     ) {
                       <tr>
                         <td>{{ 'labels.inputs.Delinquent Days' | translate }} :</td>
-                        <td>{{ loanDetailsData?.delinquent.delinquentDays | formatNumber }}</td>
+                        <td>{{ loanDetailsData?.delinquent.delinquentDays | formatNumber: '' : 0 }}</td>
                       </tr>
                     }
                   </tbody>
@@ -154,13 +160,13 @@
                     @if (loanDetailsData.delinquent.pastDueDays > 0) {
                       <tr>
                         <td>{{ 'labels.inputs.Past Due Days' | translate }} :</td>
-                        <td>{{ loanDetailsData?.delinquent.pastDueDays | formatNumber }}</td>
+                        <td>{{ loanDetailsData?.delinquent.pastDueDays | formatNumber: '' : 0 }}</td>
                       </tr>
                     }
                     @if (loanDetailsData.delinquent.delinquentDays > 0) {
                       <tr>
                         <td>{{ 'labels.inputs.Delinquent Days' | translate }} :</td>
-                        <td>{{ loanDetailsData?.delinquent.delinquentDays | formatNumber }}</td>
+                        <td>{{ loanDetailsData?.delinquent.delinquentDays | formatNumber: '' : 0 }}</td>
                       </tr>
                     }
                   </tbody>
@@ -367,6 +373,18 @@
         >
           {{ 'labels.inputs.Account Details' | translate }}
         </a>
+        @if (npaAccountingEnabled && loanProductService.isLoanProduct && anpaAccess.canRead) {
+          <a
+            mat-tab-link
+            *mifosxHasPermission="'READ_ANPA_ACCOUNTING'"
+            [routerLink]="['./anpa-accounting']"
+            [queryParams]="{ productType: loanProductService.productType.value }"
+            routerLinkActive
+            #anpa="routerLinkActive"
+            [active]="anpa.isActive"
+            >{{ 'labels.anpa.title' | translate }}</a
+          >
+        }
         @if (loanProductService.isLoanProduct && loanDetailsData.originalSchedule) {
           <a
             mat-tab-link

@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { I18nService } from 'app/core/i18n/i18n.service';
+import { AlertService } from 'app/core/alert/alert.service';
 import { ActivatedRoute, Router } from '@angular/router';
 
 /** Custom Services */
@@ -37,6 +38,8 @@ import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { LoansAccountScheduleStepComponent } from '../../loans-account-stepper/loans-account-schedule-step/loans-account-schedule-step.component';
 import { LoansAccountPreviewStepComponent } from '../../loans-account-stepper/loans-account-preview-step/loans-account-preview-step.component';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
+import { LoanProductBasicDetails } from '../../models/loan-product.model';
+import { LOAN_PRODUCT_TYPE } from 'app/products/loan-products/models/loan-product.model';
 
 /** How one member loan relates to the other loans of the same GLIM application. */
 interface GlimApplicationLink {
@@ -75,6 +78,7 @@ export class CreateGlimAccountComponent {
   private clientService = inject(ClientsService);
   private dateUtils = inject(Dates);
   private i18nService = inject(I18nService);
+  private alertService = inject(AlertService);
 
   /** Imports all the step component */
   @ViewChild(LoansAccountDetailsStepComponent, { static: true })
@@ -89,6 +93,8 @@ export class CreateGlimAccountComponent {
 
   /** Loans Account Template */
   loansAccountTemplate: any;
+  /** Products offered on the details step; GLIM supports term loan products only. */
+  loanProductsBasicDetails: LoanProductBasicDetails[] = [];
   /** Loans Account Product Template */
   loansAccountProductTemplate: any | null = null;
   /** Table Data Source */
@@ -116,10 +122,15 @@ export class CreateGlimAccountComponent {
   constructor() {
     this.route.data
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((data: { loansAccountTemplate: any; groupsData: any }) => {
-        this.loansAccountTemplate = data.loansAccountTemplate;
-        this.dataSource = data.groupsData.activeClientMembers;
-      });
+      .subscribe(
+        (data: { loansAccountTemplate: any; loanProductsBasicDetails: LoanProductBasicDetails[]; groupsData: any }) => {
+          this.loansAccountTemplate = data.loansAccountTemplate;
+          this.loanProductsBasicDetails = (data.loanProductsBasicDetails ?? []).filter(
+            (product: LoanProductBasicDetails) => product.productType === LOAN_PRODUCT_TYPE.LOAN
+          );
+          this.dataSource = data.groupsData.activeClientMembers;
+        }
+      );
   }
 
   /**
@@ -250,6 +261,9 @@ export class CreateGlimAccountComponent {
       syncDisbursementWithMeeting: false,
       expectedDisbursementDate: this.dateUtils.formatDate(this.loansAccount.expectedDisbursementDate, dateFormat),
       submittedOnDate: this.dateUtils.formatDate(this.loansAccount.submittedOnDate, dateFormat),
+      // The Terms step gives these as dates. Sent raw they become ISO text, and Fineract refuses the application.
+      interestChargedFromDate: this.dateUtils.formatDate(this.loansAccount.interestChargedFromDate, dateFormat),
+      repaymentsStartingFromDate: this.dateUtils.formatDate(this.loansAccount.repaymentsStartingFromDate, dateFormat),
       dateFormat,
       // monthDayFormat,
       locale
@@ -340,17 +354,28 @@ export class CreateGlimAccountComponent {
           { relativeTo: this.route }
         );
       } else {
-        this.notify(body, { batchSize: data.length });
+        // Fineract answers with the refused request only. Its requestId is that member's place in the batch.
+        const member = memberSelected[Number(response[0].requestId)];
+        this.notify(body, { batchSize: data.length }, member?.displayName);
       }
     });
   }
 
-  notify(body: any, context?: { [k: string]: unknown }) {
+  notify(body: any, context?: { [k: string]: unknown }, memberName?: string) {
     const parts: string[] = [String(body?.defaultUserMessage ?? '')];
     if (Array.isArray(body?.errors)) {
       for (const e of body.errors) parts.push(String(e?.developerMessage ?? ''));
     }
     if (context) parts.push(`Context: ${JSON.stringify(context)}`);
     console.error(parts.join(' ').trim());
+    // The batch answers 200 with the refusal inside it, so the HTTP error handler does not show it.
+    // Every error is shown, one per line.
+    const lines: string[] = (Array.isArray(body?.errors) ? body.errors : [])
+      .map((e: any) => e?.defaultUserMessage)
+      .filter(Boolean);
+    const message = [...new Set(lines)].join('\n') || body?.defaultUserMessage;
+    if (message) {
+      this.alertService.alert({ type: 'error', message: memberName ? `${memberName}: ${message}` : message });
+    }
   }
 }

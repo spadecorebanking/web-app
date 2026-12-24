@@ -27,6 +27,8 @@ import { DisputeManagementComponent } from './clients-view/dispute-management/di
 import { AuditTrailComponent } from './clients-view/audit-trail/audit-trail.component';
 import { DocumentsTabComponent } from './clients-view/documents-tab/documents-tab.component';
 import { DatatableTabComponent } from './clients-view/datatable-tab/datatable-tab.component';
+import { legalFiguresGuard } from './clients-view/legal-figures/legal-figures.guard';
+import { economicActivityGuard } from './clients-view/economic-activity/economic-activity-access';
 import { AddressTabComponent } from './clients-view/address-tab/address-tab.component';
 import { ComplianceTabComponent } from './clients-view/compliance-tab/compliance-tab.component';
 import { PersonalDataTabComponent } from './clients-view/personal-data-tab/personal-data-tab.component';
@@ -37,8 +39,10 @@ import { ViewChargeComponent } from './clients-view/charges/view-charge/view-cha
 import { ClientPayChargesComponent } from './clients-view/charges/client-pay-charges/client-pay-charges.component';
 import { EditClientComponent } from './edit-client/edit-client.component';
 import { CreateClientComponent } from './create-client/create-client.component';
+import { unsavedChangesGuard } from 'app/shared/unsaved-changes/unsaved-changes.guard';
 
 /** Custom Resolvers */
+import { investmentUnsavedGuard } from '../products/investment-products/investment-access.service';
 import { ClientViewResolver } from './common-resolvers/client-view.resolver';
 import { ClientAccountsResolver } from './common-resolvers/client-accounts.resolver';
 import { ClientAddressResolver } from './common-resolvers/client-address.resolver';
@@ -79,6 +83,7 @@ const routes: Routes = [
           path: 'create',
           data: { title: 'Create Client', breadcrumb: 'Create Client', routeParamBreadcrumb: false },
           component: CreateClientComponent,
+          canDeactivate: [unsavedChangesGuard],
           resolve: {
             clientAddressFieldConfig: ClientAddressFieldConfigurationResolver,
             clientTemplate: ClientTemplateResolver
@@ -130,6 +135,34 @@ const routes: Routes = [
                 clientIdentities: ClientIdentitiesResolver,
                 clientIdentifierTemplate: ClientIdentifierTemplateResolver,
                 clientDocuments: ClientDocumentsResolver
+              }
+            },
+            {
+              path: 'economic-activity',
+              canActivate: [economicActivityGuard],
+              canDeactivate: [unsavedChangesGuard],
+              loadComponent: () =>
+                import('./clients-view/economic-activity/client-economic-activity-tab.component').then(
+                  (feature) => feature.ClientEconomicActivityTabComponent
+                ),
+              data: {
+                title: 'labels.economicActivity.tab.title',
+                breadcrumb: 'labels.economicActivity.tab.title',
+                routeParamBreadcrumb: false
+              }
+            },
+            {
+              path: 'legal-figures',
+              canActivate: [legalFiguresGuard],
+              canDeactivate: [(component: { canLeave: () => boolean }) => component.canLeave()],
+              loadComponent: () =>
+                import('./clients-view/legal-figures/legal-figures-tab.component').then(
+                  (feature) => feature.LegalFiguresTabComponent
+                ),
+              data: {
+                title: 'labels.legalFigures.title',
+                breadcrumb: 'labels.legalFigures.title',
+                routeParamBreadcrumb: false
               }
             },
             {
@@ -229,22 +262,38 @@ const routes: Routes = [
             {
               path: 'bureau-readiness',
               component: BureauReadinessComponent,
-              data: { title: 'Bureau Readiness', breadcrumb: 'Bureau Readiness', routeParamBreadcrumb: false }
+              data: {
+                title: 'labels.inputs.Bureau Readiness',
+                breadcrumb: 'labels.inputs.Bureau Readiness',
+                routeParamBreadcrumb: false
+              }
             },
             {
               path: 'credit-profile',
               component: CreditProfileComponent,
-              data: { title: 'Credit Profile', breadcrumb: 'Credit Profile', routeParamBreadcrumb: false }
+              data: {
+                title: 'labels.inputs.Credit Profile',
+                breadcrumb: 'labels.inputs.Credit Profile',
+                routeParamBreadcrumb: false
+              }
             },
             {
               path: 'dispute-management',
               component: DisputeManagementComponent,
-              data: { title: 'Dispute Management', breadcrumb: 'Dispute Management', routeParamBreadcrumb: false }
+              data: {
+                title: 'labels.inputs.Dispute Management',
+                breadcrumb: 'labels.inputs.Dispute Management',
+                routeParamBreadcrumb: false
+              }
             },
             {
               path: 'audit-trail',
               component: AuditTrailComponent,
-              data: { title: 'Audit Trail', breadcrumb: 'Audit Trail', routeParamBreadcrumb: false }
+              data: {
+                title: 'labels.inputs.Audit Trail',
+                breadcrumb: 'labels.inputs.Audit Trail',
+                routeParamBreadcrumb: false
+              }
             },
             {
               path: 'datatables',
@@ -274,6 +323,60 @@ const routes: Routes = [
             clientViewData: ClientViewResolver
           },
           children: [
+            ...[
+              'investment-contracting',
+              'investment-contracting/:applicationId'
+            ].map((path) => ({
+              path,
+              canDeactivate: [investmentUnsavedGuard],
+              loadComponent: () =>
+                import('../products/investment-products/investment-contracting/investment-contracting.component').then(
+                  (m) => m.InvestmentContractingComponent
+                ),
+              data: {
+                title: 'Investment.contracting.title',
+                breadcrumb: 'Investment.contracting.title',
+                routeParamBreadcrumb: false
+              }
+            })),
+            {
+              // Portfolio of investment applications verified for this resolved customer (no listing API exists).
+              path: 'investments',
+              loadComponent: () =>
+                import('../products/investment-products/investment-management/investment-portfolio.component').then(
+                  (m) => m.InvestmentPortfolioComponent
+                ),
+              data: {
+                title: 'Investment.management.portfolio.title',
+                breadcrumb: 'Investment.management.portfolio.title',
+                routeParamBreadcrumb: false
+              }
+            },
+            {
+              path: 'investments/:applicationId',
+              loadComponent: () =>
+                import('../products/investment-products/investment-management/investment-account.component').then(
+                  (m) => m.InvestmentAccountComponent
+                ),
+              data: {
+                title: 'Investment.management.account.title',
+                breadcrumb: 'Investment.management.account.title',
+                routeParamBreadcrumb: false
+              }
+            },
+            {
+              // Customer-scoped simulator: the client comes only from this resolved, backend-authorized route.
+              path: 'investment-simulator',
+              loadComponent: () =>
+                import('../products/investment-products/investment-simulator/investment-simulator.component').then(
+                  (m) => m.InvestmentSimulatorComponent
+                ),
+              data: {
+                title: 'Investment.simulator.title',
+                breadcrumb: 'Investment.simulator.title',
+                routeParamBreadcrumb: false
+              }
+            },
             {
               path: 'edit',
               data: { title: 'Edit Client', breadcrumb: 'Edit', routeParamBreadcrumb: false },
@@ -295,7 +398,7 @@ const routes: Routes = [
               children: [
                 {
                   path: 'overview',
-                  data: { title: 'Charges Overview', breadcrumb: 'Charges Overview' },
+                  data: { title: 'Charges Overview', breadcrumb: 'Charges Overview', routeParamBreadcrumb: false },
                   component: ChargesOverviewComponent,
                   resolve: {
                     clientChargesData: ClientChargeOverviewResolver
@@ -314,7 +417,7 @@ const routes: Routes = [
                     },
                     {
                       path: 'pay',
-                      data: { title: 'Pay Charge', routeParamBreadcrumb: false },
+                      data: { title: 'Pay Charge', breadcrumb: 'Pay Charge', routeParamBreadcrumb: false },
                       component: ClientPayChargesComponent,
                       resolve: {
                         transactionData: ClientTransactionPayResolver

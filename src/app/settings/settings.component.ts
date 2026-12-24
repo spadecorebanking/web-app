@@ -8,7 +8,7 @@
 
 /** Angular Imports */
 import { ChangeDetectionStrategy, Component, OnInit, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { merge } from 'rxjs';
 
@@ -25,6 +25,9 @@ import {
 import { FileUploadComponent } from '../shared/file-upload/file-upload.component';
 import { LanguageSelectorComponent } from '../shared/language-selector/language-selector.component';
 import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { ThemingService } from 'app/shared/theme-toggle/theming.service';
+import { THEME_MODES, ThemeMode } from 'app/shared/theme-toggle/theme-mode';
 
 /**
  * Settings component.
@@ -40,7 +43,9 @@ import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
     MatExpansionPanelHeader,
     MatExpansionPanelTitle,
     FileUploadComponent,
-    LanguageSelectorComponent
+    LanguageSelectorComponent,
+    MatButtonToggleGroup,
+    MatButtonToggle
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -49,8 +54,21 @@ export class SettingsComponent implements OnInit {
   private alertService = inject(AlertService);
   private translateService = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private themingService = inject(ThemingService);
 
   hasChanges = false;
+
+  /**
+   * Spade: the theme modes offered under Theme and Font, with their label keys.
+   * The toolbar toggle only flips light and dark (upstream's contract), so this
+   * is where a user returns to following the OS. See docs/spade-theme.md.
+   */
+  readonly themeModeOptions: readonly { mode: ThemeMode; label: string }[] = THEME_MODES.map((mode) => ({
+    mode,
+    label: { system: 'labels.inputs.System', light: 'labels.inputs.Light', dark: 'labels.inputs.Dark' }[mode]
+  }));
+  /** The active theme mode, which the toggle or the OS can also change. */
+  readonly themeMode = toSignal(this.themingService.mode, { initialValue: this.themingService.getMode() });
 
   /** Date formats. */
   dateFormats: string[] = [
@@ -143,6 +161,16 @@ export class SettingsComponent implements OnInit {
       (this.datetimeFormat.value ?? '') !== this.initialValues.datetimeFormat ||
       (this.decimalsToDisplay.value ?? '') !== this.initialValues.decimals
     );
+  }
+
+  /**
+   * Applies and stores a theme mode straight away, as the language selector does,
+   * so it does not wait for Submit.
+   *
+   * @param mode The mode the user picked.
+   */
+  setThemeMode(mode: ThemeMode): void {
+    this.themingService.setMode(mode);
   }
 
   submit(): void {

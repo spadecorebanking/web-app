@@ -21,6 +21,11 @@ import { CreateLoanProductClassicComponent } from './loan-products/create-loan-p
 import { LoanProductSelectionComponent } from './loan-products/create-loan-product/loan-product-selection.component';
 import { ViewLoanProductComponent } from './loan-products/view-loan-product/view-loan-product.component';
 import { EditLoanProductComponent } from './loan-products/edit-loan-product/edit-loan-product.component';
+import { CreditProductPolicyComponent } from './loan-products/credit-product-policy/credit-product-policy.component';
+import {
+  creditProductPolicyGuard,
+  creditProductPolicyLeaveGuard
+} from './loan-products/credit-product-policy/credit-product-policy.guard';
 import { SavingProductsComponent } from './saving-products/saving-products.component';
 import { productEditorGuard } from './saving-products/product-editor/product-editor.guard';
 import { CreateSavingProductComponent } from './saving-products/create-saving-product/create-saving-product.component';
@@ -194,7 +199,7 @@ const routes: Routes = [
             {
               path: 'personal-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Personal Loan', breadcrumb: 'Personal Loan' },
+              data: { title: 'labels.heading.Create Personal Loan', breadcrumb: 'Personal Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -203,7 +208,10 @@ const routes: Routes = [
             {
               path: 'custom-advanced',
               component: CreateLoanProductComponent,
-              data: { title: 'Custom / Advanced Loan Configuration', breadcrumb: 'Custom / Advanced' },
+              data: {
+                title: 'labels.heading.Custom / Advanced Loan Configuration',
+                breadcrumb: 'Custom / Advanced'
+              },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -212,7 +220,7 @@ const routes: Routes = [
             {
               path: 'two-wheeler-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Two Wheeler Loan', breadcrumb: 'Two Wheeler Loan' },
+              data: { title: 'labels.heading.Create Two Wheeler Loan', breadcrumb: 'Two Wheeler Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -221,7 +229,7 @@ const routes: Routes = [
             {
               path: 'education-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Education Loan', breadcrumb: 'Education Loan' },
+              data: { title: 'labels.heading.Create Education Loan', breadcrumb: 'Education Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -230,7 +238,7 @@ const routes: Routes = [
             {
               path: 'agriculture-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Agriculture Loan', breadcrumb: 'Agriculture Loan' },
+              data: { title: 'labels.heading.Create Agriculture Loan', breadcrumb: 'Agriculture Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -239,7 +247,7 @@ const routes: Routes = [
             {
               path: 'bnpl-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create BNPL Loan', breadcrumb: 'BNPL Loan' },
+              data: { title: 'labels.heading.Create BNPL Loan', breadcrumb: 'BNPL' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -248,7 +256,7 @@ const routes: Routes = [
             {
               path: 'home-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Home Loan', breadcrumb: 'Home Loan' },
+              data: { title: 'labels.heading.Create Home Loan', breadcrumb: 'Home Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -257,7 +265,7 @@ const routes: Routes = [
             {
               path: 'mortgage-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Mortgage Loan', breadcrumb: 'Mortgage Loan' },
+              data: { title: 'labels.heading.Create Mortgage Loan', breadcrumb: 'Mortgage Loan (LAP)' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -266,7 +274,7 @@ const routes: Routes = [
             {
               path: 'gold-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Gold Loan', breadcrumb: 'Gold Loan' },
+              data: { title: 'labels.heading.Create Gold Loan', breadcrumb: 'Gold Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -275,7 +283,7 @@ const routes: Routes = [
             {
               path: 'auto-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Auto Loan', breadcrumb: 'Auto Loan' },
+              data: { title: 'labels.heading.Create Auto Loan', breadcrumb: 'Auto Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -284,7 +292,7 @@ const routes: Routes = [
             {
               path: 'jlg-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create JLG Loan', breadcrumb: 'JLG Loan' },
+              data: { title: 'labels.heading.Create JLG Loan', breadcrumb: 'JLG Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -293,7 +301,7 @@ const routes: Routes = [
             {
               path: 'consumer-durable-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Consumer Durable Loan', breadcrumb: 'Consumer Durable Loan' },
+              data: { title: 'labels.heading.Create Consumer Durable Loan', breadcrumb: 'Consumer Durable Loan' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -302,7 +310,7 @@ const routes: Routes = [
             {
               path: 'credit-card-emi-loan',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Credit Card EMI Loan', breadcrumb: 'Credit Card EMI' },
+              data: { title: 'labels.heading.Create Credit Card EMI Loan', breadcrumb: 'Credit Card EMI' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -311,7 +319,7 @@ const routes: Routes = [
             {
               path: 'loan-against-securities',
               component: CreateLoanProductComponent,
-              data: { title: 'Create Loan vs Securities / FD', breadcrumb: 'Loan vs Securities / FD' },
+              data: { title: 'labels.heading.Create Loan vs Securities / FD', breadcrumb: 'Loan vs Securities / FD' },
               resolve: {
                 loanProductsTemplate: LoanProductsTemplateResolver,
                 configurations: GlobalConfigurationsResolver
@@ -353,6 +361,17 @@ const routes: Routes = [
                       }
                     }
                   ]
+                },
+                {
+                  path: 'credit-policy',
+                  component: CreditProductPolicyComponent,
+                  canActivate: [creditProductPolicyGuard],
+                  canDeactivate: [creditProductPolicyLeaveGuard],
+                  data: {
+                    title: 'creditProductPolicy.title',
+                    breadcrumb: 'creditProductPolicy.title',
+                    routeParamBreadcrumb: false
+                  }
                 },
                 {
                   path: 'edit',
@@ -522,7 +541,11 @@ const routes: Routes = [
                 },
                 {
                   path: 'dividends',
-                  data: { title: 'Share Products Dividends', breadcrumb: 'Dividends', routeParamBreadcrumb: false },
+                  data: {
+                    title: 'Share Products Dividends',
+                    breadcrumb: 'labels.buttons.Dividends',
+                    routeParamBreadcrumb: false
+                  },
                   children: [
                     {
                       path: '',
@@ -641,7 +664,7 @@ const routes: Routes = [
             },
             {
               path: 'tax-groups',
-              data: { title: 'Manage Tax Groups', breadcrumb: 'Tax Groups' },
+              data: { title: 'Manage Tax Groups', breadcrumb: 'Manage Tax Groups' },
               children: [
                 {
                   path: '',
@@ -660,7 +683,7 @@ const routes: Routes = [
                 },
                 {
                   path: ':id',
-                  data: { title: 'View Tax Group', routeParamBreadcrumb: 'id' },
+                  data: { title: 'View Tax Group', breadcrumb: 'Tax Groups', routeParamBreadcrumb: 'id' },
                   resolve: {
                     taxGroup: TaxGroupResolver
                   },
@@ -824,6 +847,7 @@ const routes: Routes = [
                     {
                       path: ':datatableName',
                       component: RecurringDepositDatatableTabComponent,
+                      data: { title: 'Data Table View', routeParamBreadcrumb: 'datatableName' },
                       resolve: {
                         recurringDepositDatatable: SavingProductDatatableResolver
                       }
@@ -832,7 +856,7 @@ const routes: Routes = [
                 },
                 {
                   path: 'edit',
-                  data: { title: 'Edit Recurring Deposit Product', breadcrumb: 'edit', routeParamBreadcrumb: false },
+                  data: { title: 'Edit Recurring Deposit Product', breadcrumb: 'Edit', routeParamBreadcrumb: false },
                   component: EditRecurringDepositProductComponent,
                   resolve: {
                     recurringDepositProductAndTemplate: RecurringDepositProductAndTemplateResolver
@@ -841,6 +865,12 @@ const routes: Routes = [
               ]
             }
           ]
+        },
+        {
+          path: 'investment-products',
+          loadChildren: () =>
+            import('./investment-products/investment-products.routes').then((m) => m.INVESTMENT_PRODUCT_ROUTES),
+          data: { title: 'Investment.title', breadcrumb: 'Investment.title' }
         },
         {
           path: 'fixed-deposit-products',
@@ -888,6 +918,7 @@ const routes: Routes = [
                     {
                       path: ':datatableName',
                       component: FixedDepositDatatableTabComponent,
+                      data: { title: 'Data Table View', routeParamBreadcrumb: 'datatableName' },
                       resolve: {
                         fixedDepositDatatable: SavingProductDatatableResolver
                       }
@@ -896,7 +927,7 @@ const routes: Routes = [
                 },
                 {
                   path: 'edit',
-                  data: { title: 'Edit Fixed Deposit Product', breadcrumb: 'edit', routeParamBreadcrumb: false },
+                  data: { title: 'Edit Fixed Deposit Product', breadcrumb: 'Edit', routeParamBreadcrumb: false },
                   component: EditFixedDepositProductComponent,
                   resolve: {
                     fixedDepositProductAndTemplate: FixedDepositProductAndTemplateResolver
@@ -959,7 +990,10 @@ const routes: Routes = [
             {
               path: 'create',
               component: CreateFloatingRateComponent,
-              data: { title: 'Create Floating Rate', breadcrumb: 'Create' }
+              data: { title: 'Create Floating Rate', breadcrumb: 'Create' },
+              resolve: {
+                floatingrates: FloatingRatesResolver
+              }
             },
             {
               path: ':id',
@@ -975,7 +1009,10 @@ const routes: Routes = [
                 {
                   path: 'edit',
                   component: EditFloatingRateComponent,
-                  data: { title: 'Edit Floating Rate', breadcrumb: 'Edit', routeParamBreadcrumb: false }
+                  data: { title: 'Edit Floating Rate', breadcrumb: 'Edit', routeParamBreadcrumb: false },
+                  resolve: {
+                    floatingrates: FloatingRatesResolver
+                  }
                 }
               ]
             }

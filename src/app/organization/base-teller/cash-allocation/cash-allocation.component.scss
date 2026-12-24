@@ -26,12 +26,26 @@
     padding: 32px;
   }
 
+  .empty-state {
+    flex-direction: column;
+    align-items: stretch;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .workflow-guidance {
+    margin: 0 0 24px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
   .error-message {
     margin-bottom: 16px;
     padding: 16px;
     border-radius: 4px;
-    color: var(--mat-sys-error);
-    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-error, var(--ds-alert));
+    background: var(--mat-sys-error-container, var(--ds-alert-bg));
   }
 
   .form-grid,
@@ -116,6 +130,14 @@
     flex-wrap: wrap;
     gap: 16px;
     justify-content: flex-end;
+  }
+
+  .accounting-link {
+    margin-bottom: 16px;
+  }
+
+  .action-error {
+    margin-bottom: 16px;
   }
 
   .receipt-details {

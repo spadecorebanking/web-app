@@ -10,6 +10,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { PendingApprovalService } from 'app/core/maker-checker/pending-approval.service';
 import { Dates } from 'app/core/utils/dates';
 import { ReleaseAmountDialogComponent } from 'app/savings/savings-account-view/custom-dialogs/release-amount-dialog/release-amount-dialog.component';
 import { UndoTransactionDialogComponent } from 'app/savings/savings-account-view/custom-dialogs/undo-transaction-dialog/undo-transaction-dialog.component';
@@ -43,6 +44,7 @@ export class SavingsTransactionGeneralTabComponent {
   dialog = inject(MatDialog);
   private settingsService = inject(SettingsService);
   private destroyRef = inject(DestroyRef);
+  private pendingApproval = inject(PendingApprovalService);
 
   accountId: string;
   transactionId: string;
@@ -53,6 +55,21 @@ export class SavingsTransactionGeneralTabComponent {
       this.accountId = this.route.parent.snapshot.params['savingAccountId'];
       this.transactionData = data.savingsAccountTransaction;
     });
+  }
+
+  /**
+   * Fineract can only edit a deposit or withdrawal that is not reversed and not part of a transfer,
+   * and only when the savings account is active.
+   */
+  allowEdit(): boolean {
+    const transactionType = this.transactionData.transactionType;
+    const savingsAccountData = this.route.parent.snapshot.data['savingsAccountData'];
+    return (
+      !!savingsAccountData?.status?.active &&
+      !this.transactionData.reversed &&
+      !this.transactionData.transfer &&
+      !!(transactionType.deposit || transactionType.withdrawal)
+    );
   }
 
   allowUndo(): boolean {
@@ -69,7 +86,9 @@ export class SavingsTransactionGeneralTabComponent {
         const data = {};
         this.savingsService
           .executeSavingsAccountTransactionsCommand(this.accountId, 'releaseAmount', data, this.transactionData.id)
-          .subscribe(() => {
+          .subscribe((commandResponse: unknown) => {
+            // A command held by maker-checker is reported; the list it opens still shows the transaction unchanged.
+            this.pendingApproval.handle(commandResponse);
             this.router.navigate(['../..'], { relativeTo: this.route });
           });
       }
@@ -93,7 +112,9 @@ export class SavingsTransactionGeneralTabComponent {
         };
         this.savingsService
           .executeSavingsAccountTransactionsCommand(this.accountId, 'undo', data, this.transactionData.id)
-          .subscribe(() => {
+          .subscribe((commandResponse: unknown) => {
+            // A command held by maker-checker is reported; the list it opens still shows the transaction unchanged.
+            this.pendingApproval.handle(commandResponse);
             this.router.navigate(['../..'], { relativeTo: this.route });
           });
       }
