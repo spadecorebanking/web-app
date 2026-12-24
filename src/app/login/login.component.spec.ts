@@ -54,7 +54,12 @@ describe('LoginComponent', () => {
         },
         {
           provide: ThemingService,
-          useValue: { theme: new BehaviorSubject('light-theme'), setDarkMode: jest.fn() }
+          useValue: {
+            theme: new BehaviorSubject('light-theme'),
+            setDarkMode: jest.fn(),
+            setInitialDarkMode: jest.fn(),
+            isDarkMode: jest.fn().mockReturnValue(false)
+          }
         },
         { provide: TranslateService, useValue: { instant: (key: string) => key } }
       ]
@@ -143,7 +148,12 @@ describe('LoginComponent', () => {
           },
           {
             provide: ThemingService,
-            useValue: { theme: new BehaviorSubject('light-theme'), setDarkMode: jest.fn() }
+            useValue: {
+              theme: new BehaviorSubject('light-theme'),
+              setDarkMode: jest.fn(),
+              setInitialDarkMode: jest.fn(),
+              isDarkMode: jest.fn().mockReturnValue(false)
+            }
           }
         ]
       });

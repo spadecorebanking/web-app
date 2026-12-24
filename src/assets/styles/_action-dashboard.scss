@@ -29,7 +29,7 @@
   overflow: hidden;
   box-shadow: var(--ds-shadow-xs);
   color: var(--ds-text-1);
-  font-family: 'DM Sans', system-ui, sans-serif;
+  font-family: var(--spade-font-sans, 'DM Sans', system-ui, sans-serif);
 }
 
 /* ───────────── KPI strip ───────────── */
@@ -86,7 +86,7 @@
   }
 
   .unit {
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--spade-font-sans, 'DM Sans', sans-serif);
     font-size: 11px;
     font-weight: 500;
     color: var(--ds-text-3);
@@ -501,7 +501,7 @@
   }
 
   .duration-unit {
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--spade-font-sans, 'DM Sans', sans-serif);
     font-size: 10.5px;
     color: var(--ds-text-3);
     text-transform: uppercase;
@@ -612,7 +612,7 @@
     font-size: 15px;
     font-weight: 700;
     color: var(--ds-text-1);
-    font-family: 'DM Sans', system-ui, sans-serif;
+    font-family: var(--spade-font-sans, 'DM Sans', system-ui, sans-serif);
   }
 }
 

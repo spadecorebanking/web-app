@@ -273,4 +273,48 @@ describe('SettingsService', () => {
       expect(service.themeDarkEnabled).toBe(false);
     });
   });
+
+  describe('theme mode', () => {
+    it('defaults to system when the user never chose a theme', () => {
+      expect(service.themeMode).toBe('system');
+    });
+
+    it.each([
+      ['system'],
+      ['light'],
+      ['dark']
+    ] as const)('stores and reads back %s', (mode) => {
+      service.setThemeMode(mode);
+      expect(service.themeMode).toBe(mode);
+    });
+
+    it('keeps the legacy boolean in step, true only for an explicit dark choice', () => {
+      service.setThemeMode('dark');
+      expect(service.themeDarkEnabled).toBe(true);
+      service.setThemeMode('system');
+      expect(service.themeDarkEnabled).toBe(false);
+    });
+
+    it.each([
+      [
+        'true',
+        'dark'
+      ],
+      [
+        'false',
+        'light'
+      ]
+    ])('migrates a legacy stored %s to %s', (legacy, mode) => {
+      // The old toggle wrote the boolean only when pressed, so either value is a
+      // deliberate choice and must not turn into "follow the system".
+      localStorage.setItem('mifosXThemeDarkEnabled', legacy);
+      expect(service.themeMode).toBe(mode);
+    });
+
+    it('treats an unreadable stored value as no choice', () => {
+      localStorage.setItem('mifosXThemeMode', '{not json');
+      localStorage.setItem('mifosXThemeDarkEnabled', 'garbage');
+      expect(service.themeMode).toBe('system');
+    });
+  });
 });

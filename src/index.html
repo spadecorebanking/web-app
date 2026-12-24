@@ -8,7 +8,7 @@
 
 <!doctype html>
 
-<html lang="en" class="h-full bg-gray-100">
+<html lang="en" class="h-full">
   <head>
     <meta charset="utf-8" />
     <title>&nbsp;</title>
@@ -27,10 +27,58 @@
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
       rel="stylesheet"
     />
-    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Mono:300" rel="stylesheet" />
+    <!--
+      Geist is the Spade typeface (shared with the customer portal); Geist Mono
+      sets figures that must line up. Roboto Mono stays for the upstream screens
+      that still name it. Variable fonts, so one file per family covers every weight.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&family=Roboto+Mono:wght@300&display=swap"
+      rel="stylesheet"
+    />
     <!-- Load environment variables -->
   </head>
   <body class="h-full">
+    <!--
+      No-flash theme. Runs before Angular, so the first paint (including the boot
+      loader below) already has the right theme instead of flashing light for
+      dark-mode users while the bundle loads. ThemingService takes over once the
+      app boots and resolves to the same answer.
+
+      Mirrors theme-mode.ts and SettingsService.themeMode, which it cannot import:
+      keep the keys and the rules in step.
+        - mifosXThemeMode: "system" | "light" | "dark" (JSON string)
+        - mifosXThemeDarkEnabled: legacy boolean; true/false is an explicit choice
+        - nothing stored: follow the OS (prefers-color-scheme)
+    -->
+    <script>
+      (function () {
+        var dark = false;
+        try {
+          var mode = null;
+          var legacy = null;
+          try {
+            mode = JSON.parse(localStorage.getItem('mifosXThemeMode'));
+          } catch (e) {}
+          try {
+            legacy = JSON.parse(localStorage.getItem('mifosXThemeDarkEnabled'));
+          } catch (e) {}
+          if (mode !== 'system' && mode !== 'light' && mode !== 'dark') {
+            mode = legacy === true ? 'dark' : legacy === false ? 'light' : 'system';
+          }
+          dark =
+            mode === 'dark' ||
+            (mode === 'system' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {
+          // Storage can be unavailable (privacy modes); the light theme is a safe start.
+        }
+        document.body.classList.add(dark ? 'dark-theme' : 'light-theme');
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
     <!--
       OAuth Redirect Interceptor (PRODUCTION)
       -------------------------------------

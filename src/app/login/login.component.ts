@@ -110,14 +110,15 @@ export class LoginComponent implements OnInit {
 
     this.showTenantSelector = this.calculateTenantSelectorVisibility();
     this.updateLogo();
-    this.themeDarkEnabled = this.settingsService.themeDarkEnabled;
-    // Subscribe to theme changes
-    this.themingService.theme.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.themeDarkEnabled = this.settingsService.themeDarkEnabled;
+    // Follows the applied theme, not the stored choice: in System mode on a dark
+    // OS nothing "dark" is stored, yet the dark logo is the one to show.
+    this.themeDarkEnabled = this.themingService.isDarkMode();
+    this.themingService.theme.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((theme) => {
+      this.themeDarkEnabled = theme === 'dark-theme';
     });
 
-    // Initialize theme based on settings
-    this.themingService.setDarkMode(!!this.settingsService.themeDarkEnabled);
+    // Re-resolve the saved mode, which may have changed in another tab.
+    this.themingService.setInitialDarkMode();
 
     // Subscribe to alerts
     this.alertService.alertEvent.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((alertEvent: Alert) => {

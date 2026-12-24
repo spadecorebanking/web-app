@@ -12,7 +12,7 @@
   @include rt.ch-tokens;
 
   /* Breach-specific tokens — no equivalent in the shared set */
-  --ba-border-strong: #c0d0e4;
+  --ba-border-strong: var(--spade-line-strong, #c0d0e4);
   --ba-pause-edge: rgb(21 101 192 / 45%);
   --ba-shadow-xs: 0 1px 2px rgb(13 43 94 / 6%);
   --ba-shadow-sm: 0 2px 8px rgb(13 43 94 / 10%);
@@ -38,7 +38,7 @@
   overflow: hidden;
   box-shadow: var(--ba-shadow-xs);
   color: var(--ch-text-1);
-  font-family: 'DM Sans', system-ui, sans-serif;
+  font-family: var(--spade-font-sans, 'DM Sans', system-ui, sans-serif);
 }
 
 /* ───────────── KPI strip ───────────── */
@@ -95,7 +95,7 @@
   }
 
   .unit {
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--spade-font-sans, 'DM Sans', sans-serif);
     font-size: 11px;
     font-weight: 500;
     color: var(--ch-text-3);
@@ -230,7 +230,7 @@
 
 .month-label,
 .lane-label {
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--spade-font-sans, 'DM Sans', sans-serif);
   font-size: 10.5px;
   font-weight: 600;
   fill: var(--ch-text-3);
@@ -307,7 +307,7 @@
 }
 
 .today-label {
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--spade-font-sans, 'DM Sans', sans-serif);
   font-size: 10px;
   font-weight: 700;
   fill: var(--ch-alert);
@@ -622,7 +622,7 @@
   }
 
   .duration-unit {
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--spade-font-sans, 'DM Sans', sans-serif);
     font-size: 10.5px;
     color: var(--ch-text-3);
     text-transform: uppercase;

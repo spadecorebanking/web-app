@@ -6,15 +6,56 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+/*
+ * Trigger. It sits on the toolbar, which is the brand colour in light mode and
+ * the dark surface in dark mode, so translucent white reads on both.
+ */
 :host button {
   color: rgb(255 255 255 / 72%);
   border-radius: 50%;
   transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
+    background-color 0.15s ease-out,
+    color 0.15s ease-out;
 
-  &:hover {
-    background-color: rgb(255 255 255 / 15%);
-    color: #fff;
+  // Hover only where hover exists, so a tap on touch screens does not leave the
+  // button stuck in its hover colour.
+  @media (hover: hover) {
+    &:hover {
+      background-color: rgb(255 255 255 / 15%);
+      color: #fff;
+    }
+  }
+}
+
+/*
+ * Menu items. They render in the overlay, outside :host, but were declared in
+ * this template, so they still carry this component's style scope.
+ */
+.mifosx-theme-menu__icon {
+  display: inline-flex;
+  margin-inline-end: 12px;
+  color: var(--spade-text-2, inherit);
+}
+
+// Label and check mark on one line, the check pushed to the end.
+.mifosx-theme-menu__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 6rem;
+}
+
+.mifosx-theme-menu__check {
+  display: inline-flex;
+  color: var(--md-sys-color-primary);
+}
+
+// The active mode is marked by the check and by weight, not by colour alone.
+.mifosx-theme-menu__item--active {
+  font-weight: 600;
+
+  .mifosx-theme-menu__icon {
+    color: var(--md-sys-color-primary);
   }
 }

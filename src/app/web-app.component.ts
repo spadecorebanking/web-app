@@ -177,8 +177,9 @@ export class WebAppComponent implements OnInit, OnDestroy {
     this.themingService.theme.subscribe((value: string) => {
       this.cssClass = value;
     });
+    // Resolves the saved mode (System, Light or Dark) against the OS setting.
+    // Re-applying the legacy boolean here as well would turn System users light.
     this.themingService.setInitialDarkMode();
-    this.themingService.setDarkMode(!!this.settingsService.themeDarkEnabled);
 
     // Setup logger
     if (environment.production) {

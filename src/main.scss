@@ -21,6 +21,9 @@
 @use 'lightgallery/scss/lg-zoom' as *;
 @use 'lightgallery/scss/lg-fullscreen' as *;
 @use 'app/core/error-handler/error-handler.component';
+// Spade look and feel. Last on purpose: it re-points the token systems the files
+// above define (see the header of src/theme/_spade.scss).
+@use 'theme/spade';
 
 // Global Imports
 @import url('leaflet/dist/leaflet.css');

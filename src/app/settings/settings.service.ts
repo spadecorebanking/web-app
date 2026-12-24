@@ -11,6 +11,12 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { AlertService } from 'app/core/alert/alert.service';
 import { Dates } from 'app/core/utils/dates';
+import {
+  isThemeMode,
+  LEGACY_THEME_DARK_STORAGE_KEY,
+  THEME_MODE_STORAGE_KEY,
+  ThemeMode
+} from 'app/shared/theme-toggle/theme-mode';
 
 /** Environment Imports */
 import { environment } from '../../environments/environment';
@@ -364,11 +370,72 @@ export class SettingsService {
     });
   }
 
-  setThemeDarkEnabled(enabled: boolean) {
-    localStorage.setItem('mifosXThemeDarkEnabled', JSON.stringify(enabled));
+  /**
+   * Stores the appearance mode the user picked from the theme menu.
+   *
+   * The legacy boolean is written alongside it, true only for an explicit Dark
+   * choice, so an older build served from the same origin (during a rolling
+   * deploy, or a cached service worker) still shows what the user picked.
+   *
+   * @param mode System, Light or Dark.
+   */
+  setThemeMode(mode: ThemeMode) {
+    localStorage.setItem(THEME_MODE_STORAGE_KEY, JSON.stringify(mode));
+    localStorage.setItem(LEGACY_THEME_DARK_STORAGE_KEY, JSON.stringify(mode === 'dark'));
   }
 
+  /**
+   * The appearance mode the user picked, or `system` if they never picked one.
+   *
+   * Before the System option existed the app stored only a boolean, and wrote it
+   * only when the user pressed the toggle. So a stored `true` or `false` is an
+   * explicit choice and migrates to `dark` or `light`, while no value at all
+   * means "never chose" and gets the new default, `system`. Unreadable values
+   * (hand-edited storage) are treated as absent rather than thrown.
+   */
+  get themeMode(): ThemeMode {
+    const stored = SettingsService.readStoredJson(THEME_MODE_STORAGE_KEY);
+    if (isThemeMode(stored)) {
+      return stored;
+    }
+    const legacy = SettingsService.readStoredJson(LEGACY_THEME_DARK_STORAGE_KEY);
+    if (legacy === true) {
+      return 'dark';
+    }
+    if (legacy === false) {
+      return 'light';
+    }
+    return 'system';
+  }
+
+  /**
+   * @deprecated Since the System option, "dark" depends on the OS as well as on
+   * what was stored. Use `ThemingService.isDarkMode()` for the applied theme and
+   * `setThemeMode()` to store a choice. Kept so upstream callers still compile.
+   */
+  setThemeDarkEnabled(enabled: boolean) {
+    this.setThemeMode(enabled ? 'dark' : 'light');
+  }
+
+  /**
+   * @deprecated The stored legacy boolean only, which is false in System mode on
+   * a dark OS. Use `ThemingService.isDarkMode()` for the applied theme.
+   */
   get themeDarkEnabled(): boolean {
-    return JSON.parse(localStorage.getItem('mifosXThemeDarkEnabled'));
+    return SettingsService.readStoredJson(LEGACY_THEME_DARK_STORAGE_KEY) === true;
+  }
+
+  /**
+   * Reads and parses a JSON value from localStorage.
+   *
+   * @param key localStorage key.
+   * @returns The parsed value, or `null` when the key is absent or not valid JSON.
+   */
+  private static readStoredJson(key: string): unknown {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
   }
 }

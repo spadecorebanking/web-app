@@ -80,7 +80,7 @@ table.matrix {
 
 .matrix th.rowlabel {
   text-align: left;
-  font-family: 'DM Sans', system-ui, sans-serif;
+  font-family: var(--spade-font-sans, 'DM Sans', system-ui, sans-serif);
   font-size: 13px;
   font-weight: 600;
   color: var(--ch-text-2);

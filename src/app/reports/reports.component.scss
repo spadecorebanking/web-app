@@ -24,7 +24,7 @@
   --rp-eng-sms-bg: #fff3e0;
 
   display: block;
-  font-family: 'DM Sans', system-ui, sans-serif;
+  font-family: var(--spade-font-sans, 'DM Sans', system-ui, sans-serif);
 }
 
 :host-context(.dark-theme) {

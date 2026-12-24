@@ -6,6 +6,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+// Spade: text, surface and brand colours read the --spade-* roles from
+// src/theme/_spade.scss, with the original literal kept as the var() fallback.
+// See docs/spade-theme.md.
+
 .dashboard-shell {
   display: flex;
   flex-direction: column;
@@ -32,14 +36,14 @@
   margin: 0;
   font-size: 24px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--spade-text-1, #1e293b);
   line-height: 1.2;
 }
 
 .dashboard-subtitle {
   margin: 0;
   font-size: 13px;
-  color: #1565c0;
+  color: var(--spade-brand-strong, #1565c0);
   font-weight: 500;
 }
 
@@ -59,7 +63,7 @@
   margin-bottom: 8px;
 
   /* Spacing before grid */
-  background: white;
+  background: var(--spade-surface, white);
   padding: 16px 20px;
   border-radius: 12px;
   box-shadow: 0 1px 4px rgb(0 0 0 / 6%);
@@ -125,7 +129,7 @@
   padding: 40px;
   text-align: center;
   border-radius: 12px !important;
-  color: rgb(0 0 0 / 38%);
+  color: var(--spade-text-3, rgb(0 0 0 / 38%));
 }
 
 /* ── Responsive ── */
@@ -175,33 +179,37 @@
 /* ── Dark theme ── */
 ::ng-deep .dark-theme mifosx-analytics-dashboard {
   .dashboard-title {
-    color: #f1f5f9;
+    color: var(--spade-text-1, #f1f5f9);
   }
 
   .dashboard-subtitle {
-    color: #90caf9;
+    color: var(--spade-brand, #90caf9);
   }
 
   .timescale-label {
-    color: #94a3b8;
+    color: var(--spade-text-3, #94a3b8);
   }
 
   .filter-row {
-    background: #1e1e1e !important;
-    border: 1px solid rgb(255 255 255 / 8%) !important;
+    background: var(--spade-surface, #1e1e1e) !important;
+    border: 1px solid var(--spade-line, rgb(255 255 255 / 8%)) !important;
     box-shadow: 0 4px 12px rgb(0 0 0 / 20%) !important;
   }
 
+  // Spade: this is a raised primary button, so its text takes the on-brand
+  // role (dark text on the light dark-mode brand). The old light-blue text and
+  // the 8% hover fill were written for an outlined button: light-on-light
+  // text, and a hover that emptied the button. Fallbacks keep the old values.
   .export-btn {
-    border-color: #90caf9 !important;
-    color: #90caf9 !important;
+    border-color: var(--spade-brand, #90caf9) !important;
+    color: var(--spade-on-brand, #90caf9) !important;
 
     &:hover {
-      background: rgb(144 202 249 / 8%) !important;
+      background: var(--spade-brand, rgb(144 202 249 / 8%)) !important;
     }
   }
 
   .empty-dashboard {
-    color: rgb(255 255 255 / 38%);
+    color: var(--spade-text-3, rgb(255 255 255 / 38%));
   }
 }
